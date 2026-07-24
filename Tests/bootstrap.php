@@ -26,6 +26,11 @@ if (!defined('THELIA_CACHE_DIR')) {
 // over Composer PSR-4 (which looks in the module dir and fails for generated files).
 // Try multiple locations: sibling thelia dir (host real path) and DDEV paths.
 $propelModelDirs = [
+    // Thelia 3 layout: var/propel/<env>/model/
+    dirname(__DIR__, 4) . '/var/propel/dev/model/',              // DDEV via symlink
+    '/var/www/html/var/propel/dev/model/',                        // DDEV hardcoded
+    dirname(__DIR__, 2) . '/thelia/var/propel/dev/model/',       // Sibling thelia (host)
+    // Thelia 2 layout: var/cache/<env>/propel/model/
     dirname(__DIR__, 2) . '/thelia/var/cache/dev/propel/model/', // Sibling thelia (host)
     dirname(__DIR__, 4) . '/var/cache/dev/propel/model/',         // DDEV via symlink
     '/var/www/html/var/cache/dev/propel/model/',                   // DDEV hardcoded
