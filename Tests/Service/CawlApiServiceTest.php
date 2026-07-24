@@ -41,6 +41,13 @@ class CawlApiServiceTest extends TestCase
         $encProp = $reflection->getProperty('encryptionService');
         $encProp->setAccessible(true);
         $encProp->setValue($this->service, $encryptionMock);
+
+        // newInstanceWithoutConstructor() skips the promoted default, so the
+        // readonly ipWhitelistService (accessed by verifyWebhookSignature in
+        // non-production mode) must be injected explicitly.
+        $ipwProp = $reflection->getProperty('ipWhitelistService');
+        $ipwProp->setAccessible(true);
+        $ipwProp->setValue($this->service, new \CawlPayment\Service\IpWhitelistService());
     }
 
     protected function tearDown(): void
