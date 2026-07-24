@@ -7,6 +7,26 @@ et ce projet adhère au [Versionnement Sémantique](https://semver.org/lang/fr/)
 
 ---
 
+## [Unreleased] - Compatibilité Thelia 3 (branche twig)
+
+### Corrigé
+- Compatibilité Thelia 3 / Symfony 7.4 / PHP 8.4 (`dev-twig`) :
+  - Namespace `Thelia\Core\Install\Database` pour la création de table (`postActivation`).
+  - Injection de `%kernel.environment%` dans `TestTransactionCommand` (plus de `getContainer()`).
+  - Page de configuration back-office portée de Smarty vers **Twig** (`default-twig`).
+  - `setAmount()` : montant formaté (`number_format`) pour la colonne DECIMAL.
+  - `pay()` renvoie une réponse **200** redirigeant côté client (le checkout flexy ne relaie pas les 302).
+  - Return/webhook basés sur `test_base_url` en test (fallback `url_site` en prod).
+  - Redirections vers les routes flexy `/checkout/confirm` et `/checkout/failed`.
+- Intégration OpenApi désactivée (non requise sur Thelia 3 twig) : `PaymentOptionsListener` supprimé.
+
+### Sécurité
+- Page de config admin durcie : validation stricte de `enabled_methods`, flags `JSON_HEX_*` sur
+  les valeurs injectées en JS, vérification CSRF sur `test-connection` / `test-transaction`,
+  secrets (clés/API/webhook) jamais transmis à la vue.
+
+---
+
 ## [1.0.0] - 2024-12-15
 
 ### Ajouté

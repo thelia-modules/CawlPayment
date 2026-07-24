@@ -4,6 +4,13 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://symfony.com/schema/routing http://symfony.com/schema/routing/routing-1.0.xsd">
 
+    <!--
+        AUTHORITATIVE route source for this module. Controllers also carry #[Route]
+        attributes (readability / IDE), but on Thelia 3 module routing is driven by
+        THIS file — it is imported after the attribute loader and wins. Keep both in
+        sync, or drop the attributes if they ever drift.
+    -->
+
     <!-- ============================== -->
     <!-- Front Office - Payment flow    -->
     <!-- ============================== -->

@@ -384,7 +384,7 @@ class CawlApiService
             $transaction = new CawlTransaction();
             $transaction->setOrderId($order->getId());
             $transaction->setPaymentMethod($paymentMethod);
-            $transaction->setAmount((string) $order->getTotalAmount());
+            $transaction->setAmount(number_format((float) $order->getTotalAmount(), 2, '.', ''));
             $transaction->setCurrency($currency);
             $transaction->setStatus('pending');
             $transaction->setHostedCheckoutId($hostedCheckoutId);
@@ -411,7 +411,7 @@ class CawlApiService
             $transaction = new CawlTransaction();
             $transaction->setOrderId($order->getId());
             $transaction->setPaymentMethod($paymentMethod);
-            $transaction->setAmount((string) $order->getTotalAmount());
+            $transaction->setAmount(number_format((float) $order->getTotalAmount(), 2, '.', ''));
             $transaction->setCurrency($order->getCurrency()->getCode());
             $transaction->setStatus('error');
             $transaction->setErrorMessage($e->getMessage());

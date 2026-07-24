@@ -5,6 +5,8 @@
  # Posts to route cawlpayment.admin.configure as cawlpayment_configuration[...].
  #}
 {% set d = 'cawlpayment' %}
+{# JSON_HEX_TAG(1)|JSON_HEX_AMP(2)|JSON_HEX_APOS(4)|JSON_HEX_QUOT(8) — harden values injected into <script> against breakout #}
+{% set jsonFlags = 15 %}
 
 <div class="cawl-config">
 
@@ -398,36 +400,36 @@
     var form = document.getElementById('cawl-config-form');
     if (!form) return;
 
-    var enabledMethodsStored = {{ config.enabled_methods|json_encode|raw }};
-    var currentEnvironment = {{ config.environment|default('test')|json_encode|raw }};
+    var enabledMethodsStored = {{ config.enabled_methods|json_encode(jsonFlags)|raw }};
+    var currentEnvironment = {{ config.environment|default('test')|json_encode(jsonFlags)|raw }};
     var pspidConfigured = {{ config.pspid ? 'true' : 'false' }};
     var hasTestCreds = {{ has_test_credentials ? 'true' : 'false' }};
     var hasProdCreds = {{ has_prod_credentials ? 'true' : 'false' }};
     var routes = {
-        testConnection: {{ path('cawlpayment.admin.test_connection')|json_encode|raw }},
-        paymentProducts: {{ path('cawlpayment.admin.payment_products')|json_encode|raw }},
-        testTransaction: {{ path('cawlpayment.admin.test_transaction')|json_encode|raw }},
-        logs: {{ path('cawlpayment.admin.logs')|json_encode|raw }}
+        testConnection: {{ path('cawlpayment.admin.test_connection')|json_encode(jsonFlags)|raw }},
+        paymentProducts: {{ path('cawlpayment.admin.payment_products')|json_encode(jsonFlags)|raw }},
+        testTransaction: {{ path('cawlpayment.admin.test_transaction')|json_encode(jsonFlags)|raw }},
+        logs: {{ path('cawlpayment.admin.logs')|json_encode(jsonFlags)|raw }}
     };
     var i18n = {
-        connectionOk: {{ 'Connection successful'|trans({}, d)|json_encode|raw }},
-        connectionFail: {{ 'Connection failed'|trans({}, d)|json_encode|raw }},
-        checkoutCreated: {{ 'Checkout created'|trans({}, d)|json_encode|raw }},
-        openCheckout: {{ 'Open checkout'|trans({}, d)|json_encode|raw }},
-        requestFailed: {{ 'Request failed'|trans({}, d)|json_encode|raw }},
-        noMethods: {{ 'No payment methods available. Please check your API credentials.'|trans({}, d)|json_encode|raw }},
-        loadFailed: {{ 'Failed to load payment methods:'|trans({}, d)|json_encode|raw }},
-        noLogs: {{ 'No CawlPayment logs found.'|trans({}, d)|json_encode|raw }},
-        logsFailed: {{ 'Failed to load logs.'|trans({}, d)|json_encode|raw }},
-        copied: {{ 'Copied!'|trans({}, d)|json_encode|raw }},
-        pspidRequired: {{ 'PSPID is required.'|trans({}, d)|json_encode|raw }},
-        testCredsRequired: {{ 'Test API credentials are required for Test mode.'|trans({}, d)|json_encode|raw }},
-        prodCredsRequired: {{ 'Production API credentials are required for Production mode.'|trans({}, d)|json_encode|raw }},
-        groupCard: {{ 'Credit Cards'|trans({}, d)|json_encode|raw }},
-        groupRedirect: {{ 'Online Banking'|trans({}, d)|json_encode|raw }},
-        groupMobile: {{ 'Wallets'|trans({}, d)|json_encode|raw }},
-        groupCash: {{ 'Local Methods'|trans({}, d)|json_encode|raw }},
-        groupOther: {{ 'Other Payment Methods'|trans({}, d)|json_encode|raw }}
+        connectionOk: {{ 'Connection successful'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        connectionFail: {{ 'Connection failed'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        checkoutCreated: {{ 'Checkout created'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        openCheckout: {{ 'Open checkout'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        requestFailed: {{ 'Request failed'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        noMethods: {{ 'No payment methods available. Please check your API credentials.'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        loadFailed: {{ 'Failed to load payment methods:'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        noLogs: {{ 'No CawlPayment logs found.'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        logsFailed: {{ 'Failed to load logs.'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        copied: {{ 'Copied!'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        pspidRequired: {{ 'PSPID is required.'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        testCredsRequired: {{ 'Test API credentials are required for Test mode.'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        prodCredsRequired: {{ 'Production API credentials are required for Production mode.'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        groupCard: {{ 'Credit Cards'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        groupRedirect: {{ 'Online Banking'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        groupMobile: {{ 'Wallets'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        groupCash: {{ 'Local Methods'|trans({}, d)|json_encode(jsonFlags)|raw }},
+        groupOther: {{ 'Other Payment Methods'|trans({}, d)|json_encode(jsonFlags)|raw }}
     };
 
     var credentialsConfigured = pspidConfigured && (
@@ -441,6 +443,7 @@
 
     function $(sel) { return document.querySelector(sel); }
     function escapeHtml(s) { var el = document.createElement('div'); el.textContent = s == null ? '' : s; return el.innerHTML; }
+    function safeUrl(u) { u = String(u == null ? '' : u); return /^https?:\/\//i.test(u) ? u : '#'; }
 
     function updateEnabledMethods() {
         var enabled = [];
@@ -481,7 +484,7 @@
             if (!groups[gk] || !groups[gk].length) return;
             html += '<h6 class="mt-2">' + escapeHtml(GROUP_LABELS[gk] || gk) + ' <span class="badge bg-secondary">' + groups[gk].length + '</span></h6><div class="row">';
             groups[gk].forEach(function (p) {
-                var code = 'product_' + p.id;
+                var code = 'product_' + String(p.id == null ? '' : p.id).replace(/[^A-Za-z0-9_-]/g, '');
                 var label = (p.displayHints && p.displayHints.label) || ('Product ' + p.id);
                 var logo = (p.displayHints && p.displayHints.logo) || '';
                 var checked = stored.indexOf(code) !== -1;
@@ -545,13 +548,13 @@
         var amount = Math.round((parseFloat($('#test-amount').value) || 10) * 100);
         var currency = ($('#test-currency').value || 'EUR').trim().toUpperCase();
         btn.disabled = true; result.innerHTML = '';
-        var body = new URLSearchParams({ amount: amount, currency: currency });
+        var body = new URLSearchParams({ amount: amount, currency: currency, _token: $('#csrf-token').value });
         fetch(routes.testTransaction, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (data.success) {
                     result.innerHTML = '<div class="alert alert-success mt-2"><strong><i class="bi bi-check-lg"></i> ' + i18n.checkoutCreated + '</strong><br>ID : <code>'
-                        + escapeHtml(String(data.hostedCheckoutId)) + '</code><br><a href="' + escapeHtml(data.checkoutUrl) + '" target="_blank" class="btn btn-success btn-sm mt-2"><i class="bi bi-box-arrow-up-right"></i> ' + i18n.openCheckout + '</a></div>';
+                        + escapeHtml(String(data.hostedCheckoutId)) + '</code><br><a href="' + escapeHtml(safeUrl(data.checkoutUrl)) + '" target="_blank" rel="noopener" class="btn btn-success btn-sm mt-2"><i class="bi bi-box-arrow-up-right"></i> ' + i18n.openCheckout + '</a></div>';
                 } else {
                     result.innerHTML = '<div class="alert alert-danger mt-2"><i class="bi bi-x-lg"></i> ' + escapeHtml(data.error || i18n.requestFailed) + '</div>';
                 }
