@@ -9,10 +9,28 @@ declare(strict_types=1);
  * et en definissant les mocks necessaires pour les classes Thelia.
  */
 
+// Thelia defines these constants during kernel boot (vendor/thelia/core/bootstrap.php),
+// which does not run under PHPUnit. Define minimal fallbacks so unit-tested services
+// (e.g. CawlApiService logging) don't fail on an undefined constant.
+if (!defined('THELIA_ROOT')) {
+    define('THELIA_ROOT', sys_get_temp_dir() . '/');
+}
+if (!defined('THELIA_LOG_DIR')) {
+    define('THELIA_LOG_DIR', sys_get_temp_dir() . '/');
+}
+if (!defined('THELIA_CACHE_DIR')) {
+    define('THELIA_CACHE_DIR', sys_get_temp_dir() . '/');
+}
+
 // Register Propel generated base models BEFORE vendor autoload so they take precedence
 // over Composer PSR-4 (which looks in the module dir and fails for generated files).
 // Try multiple locations: sibling thelia dir (host real path) and DDEV paths.
 $propelModelDirs = [
+    // Thelia 3 layout: var/propel/<env>/model/
+    dirname(__DIR__, 4) . '/var/propel/dev/model/',              // DDEV via symlink
+    '/var/www/html/var/propel/dev/model/',                        // DDEV hardcoded
+    dirname(__DIR__, 2) . '/thelia/var/propel/dev/model/',       // Sibling thelia (host)
+    // Thelia 2 layout: var/cache/<env>/propel/model/
     dirname(__DIR__, 2) . '/thelia/var/cache/dev/propel/model/', // Sibling thelia (host)
     dirname(__DIR__, 4) . '/var/cache/dev/propel/model/',         // DDEV via symlink
     '/var/www/html/var/cache/dev/propel/model/',                   // DDEV hardcoded
@@ -103,9 +121,19 @@ if (class_exists('Thelia\Core\Translation\Translator')) {
     $instanceProp = $translatorRef->getProperty('instance');
     $instanceProp->setAccessible(true);
     if ($instanceProp->getValue(null) === null) {
-        $instanceProp->setValue(null, new class {
-            public function trans(?string $id, array $parameters = [], ?string $domain = null, ?string $locale = null, bool $returnDefaultIfNotAvailable = true): string
-            {
+        // Thelia 3 types the property as ?self, so the mock must extend Translator.
+        // A no-op constructor avoids requiring the RequestStack dependency.
+        $instanceProp->setValue(null, new class extends Thelia\Core\Translation\Translator {
+            public function __construct() {}
+
+            public function trans(
+                ?string $id,
+                array $parameters = [],
+                ?string $domain = null,
+                ?string $locale = null,
+                $returnDefaultIfNotAvailable = true,
+                $useFallback = true,
+            ): string {
                 return (string) $id;
             }
         });

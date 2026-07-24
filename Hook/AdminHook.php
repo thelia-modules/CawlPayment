@@ -61,12 +61,6 @@ class AdminHook extends BaseHook
             'test_base_url' => CawlPayment::getConfigValue('test_base_url', ''),
         ];
 
-        // Parse enabled methods into array
-        $enabledMethodsList = array_filter(array_map('trim', explode(',', $config['enabled_methods'])));
-
-        // Get all payment methods by category
-        $methodsByCategory = CawlPayment::getPaymentMethodsByCategory();
-
         $baseUrl = \Thelia\Model\ConfigQuery::read('url_site', '');
         $webhookUrl = rtrim($baseUrl, '/') . '/cawlpayment/webhook';
 
@@ -74,17 +68,22 @@ class AdminHook extends BaseHook
         $hasTestCredentials = !empty($config['api_key_test']) && !empty($config['api_secret_test']);
         $hasProdCredentials = !empty($config['api_key_prod']) && !empty($config['api_secret_prod']);
 
+        // Never expose credential values to the view: the template only needs the
+        // non-secret settings (secrets are rendered as empty password fields with a
+        // "configured" placeholder driven by has_*_credentials).
+        $viewConfig = $config;
+        unset(
+            $viewConfig['api_key_test'], $viewConfig['api_secret_test'],
+            $viewConfig['api_key_prod'], $viewConfig['api_secret_prod'],
+            $viewConfig['webhook_secret_test'], $viewConfig['webhook_secret_prod']
+        );
+
         // Generate CSRF token and store directly in session
         $formToken = bin2hex(random_bytes(32));
         $this->getSession()->set(self::CSRF_TOKEN_KEY, $formToken);
 
-        $event->add($this->render('module-configuration.html', [
-            'config' => $config,
-            'config_json' => json_encode($config),
-            'enabled_methods_list' => $enabledMethodsList,
-            'methods_by_category' => $methodsByCategory,
-            'all_methods' => CawlPayment::PAYMENT_METHODS,
-            'categories' => CawlPayment::CATEGORIES,
+        $event->add($this->render('module-configuration.html.twig', [
+            'config' => $viewConfig,
             'webhook_url' => $webhookUrl,
             'has_test_credentials' => $hasTestCredentials,
             'has_prod_credentials' => $hasProdCredentials,

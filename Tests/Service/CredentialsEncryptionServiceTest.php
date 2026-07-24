@@ -231,8 +231,6 @@ class CredentialsEncryptionServiceTest extends TestCase
             'api_key_prod',
             'api_secret_test',
             'api_secret_prod',
-            'webhook_key_test',
-            'webhook_key_prod',
             'webhook_secret_test',
             'webhook_secret_prod',
         ];
@@ -255,6 +253,9 @@ class CredentialsEncryptionServiceTest extends TestCase
             'webhook_url',
             'store_name',
             'currency',
+            // Webhook keys are public identifiers (not secrets): not encrypted.
+            'webhook_key_test',
+            'webhook_key_prod',
         ];
 
         foreach ($nonSensitiveKeys as $key) {

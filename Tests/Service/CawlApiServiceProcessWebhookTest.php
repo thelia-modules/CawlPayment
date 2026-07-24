@@ -359,7 +359,7 @@ class CawlApiServiceProcessWebhookTest extends TestCase
         $currencyMock->method('getCode')->willReturn($currency);
 
         $order = $this->createMock(Order::class);
-        $order->method('getTotalAmount')->willReturn($amountCents / 100);
+        $order->method('getTotalAmount')->willReturn($amountCents / 100.0);
         $order->method('getCurrency')->willReturn($currencyMock);
 
         return $order;

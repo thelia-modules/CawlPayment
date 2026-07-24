@@ -22,8 +22,10 @@ use Thelia\Command\ContainerAwareCommand;
  */
 class TestTransactionCommand extends ContainerAwareCommand
 {
-    public function __construct(private readonly CawlApiService $cawlApiService)
-    {
+    public function __construct(
+        private readonly CawlApiService $cawlApiService,
+        private readonly string $kernelEnvironment
+    ) {
         parent::__construct();
     }
 
@@ -85,7 +87,7 @@ class TestTransactionCommand extends ContainerAwareCommand
         $io->section('Vérifications préalables');
 
         // Check 1 — environnement Thelia (hard stop : ne jamais lancer en prod)
-        $env = $this->getContainer()->getParameter('kernel.environment');
+        $env = $this->kernelEnvironment;
         if (\in_array($env, ['prod', 'production'], true)) {
             $io->error(sprintf(
                 'Environnement Thelia : "%s" — Cette commande est réservée aux environnements dev/test.' . "\n"

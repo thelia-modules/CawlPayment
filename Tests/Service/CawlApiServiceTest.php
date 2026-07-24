@@ -41,6 +41,13 @@ class CawlApiServiceTest extends TestCase
         $encProp = $reflection->getProperty('encryptionService');
         $encProp->setAccessible(true);
         $encProp->setValue($this->service, $encryptionMock);
+
+        // newInstanceWithoutConstructor() skips the promoted default, so the
+        // readonly ipWhitelistService (accessed by verifyWebhookSignature in
+        // non-production mode) must be injected explicitly.
+        $ipwProp = $reflection->getProperty('ipWhitelistService');
+        $ipwProp->setAccessible(true);
+        $ipwProp->setValue($this->service, new \CawlPayment\Service\IpWhitelistService());
     }
 
     protected function tearDown(): void
@@ -159,10 +166,14 @@ class CawlApiServiceTest extends TestCase
     {
         CawlPayment::setConfigValue('environment', CawlPayment::ENV_TEST);
         CawlPayment::setConfigValue('webhook_secret_test', '');
+        // Hardened behavior (t26): skipping the signature check without a secret is
+        // only tolerated in test mode when the IP whitelist strictly restricts callers.
+        CawlPayment::setConfigValue('webhook_whitelist_enabled', '1');
+        CawlPayment::setConfigValue('webhook_ip_whitelist', '127.0.0.1');
 
         $result = $this->callVerifyWebhookSignature('{"event":"test"}', '');
 
-        $this->assertTrue($result, 'En mode test sans secret, la signature doit être acceptée');
+        $this->assertTrue($result, 'En mode test sans secret mais avec whitelist IP stricte, la signature doit être acceptée');
     }
 
     public function testVerifyWebhookSignatureRejectsEmptySecretInProductionMode(): void

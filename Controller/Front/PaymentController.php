@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 use Thelia\Controller\Front\BaseFrontController;
 use Thelia\Core\Event\Order\OrderEvent;
 use Thelia\Core\Event\TheliaEvents;
@@ -34,6 +35,7 @@ class PaymentController extends BaseFrontController
         $this->dispatcher = $dispatcher;
         $this->apiService = $apiService;
     }
+    #[Route(path: '/cawlpayment/pay/{orderId}/{methodCode}', name: 'cawlpayment.front.pay', requirements: ['orderId' => '\d+', 'methodCode' => '[a-z0-9_]+'], methods: ['GET', 'POST'])]
     public function payAction(Request $request, int $orderId, string $methodCode): Response
     {
         // Get order
@@ -58,7 +60,7 @@ class PaymentController extends BaseFrontController
         // Verify payment method is enabled
         if (!$module->isPaymentMethodEnabled($methodCode)) {
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => 'Invalid payment method'])
+                URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => 'Invalid payment method'])
             );
         }
 
@@ -89,11 +91,12 @@ class PaymentController extends BaseFrontController
 
             // Redirect to failure page with generic error message (don't expose internal details)
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment initialization failed')])
+                URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => 'Payment initialization failed'])
             );
         }
     }
 
+    #[Route(path: '/cawlpayment/success', name: 'cawlpayment.front.success', methods: ['GET'])]
     public function successAction(Request $request): Response
     {
         $orderId = $request->query->get('order_id');
@@ -159,7 +162,8 @@ class PaymentController extends BaseFrontController
 
             // Redirect to order confirmation
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
+                // flexy has no legacy "order-placed" template; use its confirmation route.
+                URL::getInstance()->absoluteUrl('/checkout/confirm')
             );
 
         } catch (\Exception $e) {
@@ -167,11 +171,13 @@ class PaymentController extends BaseFrontController
 
             // Still redirect to order placed, webhook will handle final status
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
+                // flexy has no legacy "order-placed" template; use its confirmation route.
+                URL::getInstance()->absoluteUrl('/checkout/confirm')
             );
         }
     }
 
+    #[Route(path: '/cawlpayment/failure', name: 'cawlpayment.front.failure', methods: ['GET'])]
     public function failureAction(Request $request): Response
     {
         $orderId = $request->query->get('order_id');
@@ -203,10 +209,11 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode($message)])
+            URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => $message])
         );
     }
 
+    #[Route(path: '/cawlpayment/cancel', name: 'cawlpayment.front.cancel', methods: ['GET'])]
     public function cancelAction(Request $request): Response
     {
         $orderId = $request->query->get('order_id');
@@ -237,10 +244,11 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment cancelled')])
+            URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => 'Payment cancelled'])
         );
     }
 
+    #[Route(path: '/cawlpayment/status/{hostedCheckoutId}', name: 'cawlpayment.front.status', requirements: ['hostedCheckoutId' => '[a-zA-Z0-9_-]+'], methods: ['GET'])]
     public function statusAction(Request $request, string $hostedCheckoutId): JsonResponse
     {
         // Verify customer is authenticated
@@ -316,6 +324,7 @@ class PaymentController extends BaseFrontController
      * Returning 200 is enough to close the hosted checkout session properly.
      * The JSON body shows the payment status for debugging purposes.
      */
+    #[Route(path: '/cawlpayment/test-return', name: 'cawlpayment.front.test_return', methods: ['GET'])]
     public function testReturnAction(Request $request): JsonResponse
     {
         $hostedCheckoutId = $request->query->get('hostedCheckoutId', '');
