@@ -20,6 +20,7 @@
     <services>
         <service id="CawlPayment\Command\TestTransactionCommand" class="CawlPayment\Command\TestTransactionCommand">
             <argument type="service" id="CawlPayment\Service\CawlApiService" />
+            <argument>%kernel.environment%</argument>
             <tag name="console.command" />
         </service>
     </services>
