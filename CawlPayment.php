@@ -165,7 +165,7 @@ class CawlPayment extends AbstractPaymentModule
 
             // Redirect to failure page with generic message (don't expose internal error details)
             return $this->browserRedirect(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $order->getId(), ['error' => urlencode('Payment initialization failed')])
+                URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $order->getId(), 'message' => 'Payment initialization failed'])
             );
         }
     }

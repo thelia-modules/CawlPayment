@@ -60,7 +60,7 @@ class PaymentController extends BaseFrontController
         // Verify payment method is enabled
         if (!$module->isPaymentMethodEnabled($methodCode)) {
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => 'Invalid payment method'])
+                URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => 'Invalid payment method'])
             );
         }
 
@@ -91,7 +91,7 @@ class PaymentController extends BaseFrontController
 
             // Redirect to failure page with generic error message (don't expose internal details)
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment initialization failed')])
+                URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => 'Payment initialization failed'])
             );
         }
     }
@@ -162,7 +162,8 @@ class PaymentController extends BaseFrontController
 
             // Redirect to order confirmation
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
+                // flexy has no legacy "order-placed" template; use its confirmation route.
+                URL::getInstance()->absoluteUrl('/checkout/confirm')
             );
 
         } catch (\Exception $e) {
@@ -170,7 +171,8 @@ class PaymentController extends BaseFrontController
 
             // Still redirect to order placed, webhook will handle final status
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
+                // flexy has no legacy "order-placed" template; use its confirmation route.
+                URL::getInstance()->absoluteUrl('/checkout/confirm')
             );
         }
     }
@@ -207,7 +209,7 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode($message)])
+            URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => $message])
         );
     }
 
@@ -242,7 +244,7 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment cancelled')])
+            URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $orderId, 'message' => 'Payment cancelled'])
         );
     }
 
