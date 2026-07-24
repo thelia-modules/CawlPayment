@@ -135,8 +135,12 @@ class CawlPayment extends AbstractPaymentModule
             /** @var CawlApiService $apiService */
             $apiService = $this->getContainer()->get(CawlApiService::class);
 
-            // Build return URL - success callback
-            $baseUrl = \Thelia\Model\ConfigQuery::read('url_site', '');
+            // Build return / webhook URLs. Prefer test_base_url (e.g. an ngrok
+            // tunnel) when set so Worldline can reach these URLs during local
+            // testing (a *.ddev.site URL is not reachable from their servers, and
+            // is rejected as a return URL). Falls back to the site URL in production.
+            $testBaseUrl = self::getConfigValue('test_base_url', '');
+            $baseUrl = !empty($testBaseUrl) ? $testBaseUrl : \Thelia\Model\ConfigQuery::read('url_site', '');
             $returnUrl = rtrim($baseUrl, '/') . '/cawlpayment/success?order_id=' . $order->getId();
             $webhookUrl = rtrim($baseUrl, '/') . '/cawlpayment/webhook';
 
