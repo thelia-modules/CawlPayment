@@ -1,230 +1,598 @@
 {#
- # CAWL Payment - Back-office configuration (Thelia 3 / default-twig).
+ # CAWL Payment — Back-office configuration (Thelia 3 / default-twig, Bootstrap 5).
+ # Faithful port of the legacy Smarty template (templates/backOffice/default/module-configuration.html).
  # Rendered by CawlPayment\Hook\AdminHook::onModuleConfiguration.
- # Posts to the cawlpayment.admin.configure route as cawlpayment_configuration[...].
+ # Posts to route cawlpayment.admin.configure as cawlpayment_configuration[...].
  #}
 {% set d = 'cawlpayment' %}
 
-{% if app.request.query.get('success') %}
-    <div class="alert alert-success">{{ 'Configuration saved successfully'|trans({}, d) }}</div>
-{% endif %}
-{% if app.request.query.get('error') %}
-    <div class="alert alert-danger">{{ app.request.query.get('error') }}</div>
-{% endif %}
+<div class="cawl-config">
 
-<div class="general-block-decorator">
-    <div class="row">
-        <div class="col-md-12 title title-without-tabs">
-            <i class="glyphicon glyphicon-credit-card"></i>
-            {{ 'CAWL Payment Configuration'|trans({}, d) }}
+    {# ---------- Header ---------- #}
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 mb-0"><i class="bi bi-credit-card"></i> {{ 'CAWL Payment Configuration'|trans({}, d) }}</h2>
+        <div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-test-connection">
+                <i class="bi bi-arrow-repeat"></i> {{ 'Test API Connection'|trans({}, d) }}
+            </button>
+            <span id="test-result" class="ms-2 small"></span>
         </div>
     </div>
 
-    <form method="post" action="{{ path('cawlpayment.admin.configure') }}" id="cawlpayment-config-form">
-        <input type="hidden" name="cawlpayment_configuration[_token]" value="{{ form_token }}">
-        <input type="hidden" name="cawlpayment_configuration[enabled_methods]" id="cawl-enabled-methods" value="{{ enabled_methods_list|join(',') }}">
+    {# ---------- Alerts ---------- #}
+    {% if app.request.query.get('success') %}
+        <div class="alert alert-success"><i class="bi bi-check-circle"></i> {{ 'Configuration saved successfully'|trans({}, d) }}</div>
+    {% endif %}
+    {% if app.request.query.get('error') %}
+        <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> {{ app.request.query.get('error') }}</div>
+    {% endif %}
+    {% if config.pspid is empty %}
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle"></i>
+            <strong>{{ 'PSPID required'|trans({}, d) }}</strong> — {{ 'Please enter your PSPID (Merchant ID) to enable saving the configuration.'|trans({}, d) }}
+        </div>
+    {% endif %}
 
-        <ul class="nav nav-tabs" role="tablist">
-            <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" data-toggle="tab" href="#cawl-credentials">{{ 'Credentials'|trans({}, d) }}</a></li>
-            <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-toggle="tab" href="#cawl-methods">{{ 'Payment methods'|trans({}, d) }}</a></li>
-            <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-toggle="tab" href="#cawl-options">{{ 'Options'|trans({}, d) }}</a></li>
-        </ul>
+    {# ---------- Main tabs ---------- #}
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-credentials"><i class="bi bi-lock"></i> {{ 'Credentials'|trans({}, d) }}</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-payment-methods"><i class="bi bi-list-check"></i> {{ 'Payment Methods'|trans({}, d) }}</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-options"><i class="bi bi-gear"></i> {{ 'Options'|trans({}, d) }}</a></li>
+        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-documentation"><i class="bi bi-book"></i> {{ 'Documentation'|trans({}, d) }}</a></li>
+    </ul>
 
-        <div class="tab-content" style="padding-top: 20px;">
+    <form action="{{ path('cawlpayment.admin.configure') }}" method="post" id="cawl-config-form">
+        <input type="hidden" name="cawlpayment_configuration[_token]" value="{{ form_token }}" id="csrf-token">
+        <input type="hidden" name="cawlpayment_configuration[enabled_methods]" id="enabled-methods-input" value="{{ config.enabled_methods }}">
 
-            {# ============ CREDENTIALS ============ #}
-            <div class="tab-pane fade show active" id="cawl-credentials" role="tabpanel">
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">{{ 'Environment'|trans({}, d) }}</label>
-                        <select name="cawlpayment_configuration[environment]" class="form-control form-select">
-                            <option value="test" {{ config.environment == 'test' ? 'selected' }}>{{ 'Test (sandbox)'|trans({}, d) }}</option>
-                            <option value="production" {{ config.environment == 'production' ? 'selected' }}>{{ 'Production'|trans({}, d) }}</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">{{ 'PSPID (merchant id)'|trans({}, d) }}</label>
-                        <input type="text" name="cawlpayment_configuration[pspid]" class="form-control" value="{{ config.pspid }}">
-                    </div>
-                </div>
+        <div class="tab-content pt-3">
 
-                <fieldset class="mb-3">
-                    <legend class="h6">{{ 'Test credentials'|trans({}, d) }}</legend>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Test API Key'|trans({}, d) }}</label>
-                            <input type="text" name="cawlpayment_configuration[api_key_test]" class="form-control" autocomplete="off"
-                                   placeholder="{{ has_test_credentials ? '•••••• ' ~ ('configured, leave empty to keep'|trans({}, d)) : '' }}">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Test API Secret'|trans({}, d) }}</label>
-                            <input type="password" name="cawlpayment_configuration[api_secret_test]" class="form-control" autocomplete="new-password"
-                                   placeholder="{{ has_test_credentials ? '•••••• ' ~ ('configured, leave empty to keep'|trans({}, d)) : '' }}">
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Test Webhook Key'|trans({}, d) }}</label>
-                            <input type="text" name="cawlpayment_configuration[webhook_key_test]" class="form-control" value="{{ webhook_key_test }}">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Test Webhook Secret'|trans({}, d) }}</label>
-                            <input type="password" name="cawlpayment_configuration[webhook_secret_test]" class="form-control" autocomplete="new-password"
-                                   placeholder="{{ 'leave empty to keep'|trans({}, d) }}">
-                        </div>
-                    </div>
-                </fieldset>
+            {# ==================== CREDENTIALS ==================== #}
+            <div class="tab-pane fade show active" id="tab-credentials" role="tabpanel">
 
-                <fieldset class="mb-3">
-                    <legend class="h6">{{ 'Production credentials'|trans({}, d) }}</legend>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Prod API Key'|trans({}, d) }}</label>
-                            <input type="text" name="cawlpayment_configuration[api_key_prod]" class="form-control" autocomplete="off"
-                                   placeholder="{{ has_prod_credentials ? '•••••• ' ~ ('configured, leave empty to keep'|trans({}, d)) : '' }}">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Prod API Secret'|trans({}, d) }}</label>
-                            <input type="password" name="cawlpayment_configuration[api_secret_prod]" class="form-control" autocomplete="new-password"
-                                   placeholder="{{ has_prod_credentials ? '•••••• ' ~ ('configured, leave empty to keep'|trans({}, d)) : '' }}">
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Prod Webhook Key'|trans({}, d) }}</label>
-                            <input type="text" name="cawlpayment_configuration[webhook_key_prod]" class="form-control" value="{{ webhook_key_prod }}">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ 'Prod Webhook Secret'|trans({}, d) }}</label>
-                            <input type="password" name="cawlpayment_configuration[webhook_secret_prod]" class="form-control" autocomplete="new-password"
-                                   placeholder="{{ 'leave empty to keep'|trans({}, d) }}">
-                        </div>
-                    </div>
-                </fieldset>
-
-                <div class="mb-3">
-                    <label class="form-label">{{ 'Webhook URL (to declare in the CAWL portal)'|trans({}, d) }}</label>
-                    <input type="text" class="form-control" readonly value="{{ webhook_url }}" onclick="this.select();">
-                </div>
-
-                <button type="button" class="btn btn-default" id="cawl-test-connection">
-                    <i class="glyphicon glyphicon-refresh"></i> {{ 'Test API Connection'|trans({}, d) }}
-                </button>
-                <span id="cawl-test-result" style="margin-left: 10px;"></span>
-            </div>
-
-            {# ============ PAYMENT METHODS ============ #}
-            <div class="tab-pane fade" id="cawl-methods" role="tabpanel">
-                <p class="text-muted">{{ 'Select the payment methods to offer (availability depends on your CAWL contract).'|trans({}, d) }}</p>
-                {% for categoryCode, category in methods_by_category %}
-                    <fieldset class="mb-3">
-                        <legend class="h6">{{ category.name }}</legend>
+                {# Merchant info #}
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-person"></i> {{ 'Merchant Information'|trans({}, d) }}</div>
+                    <div class="card-body">
                         <div class="row">
-                            {% for code, method in category.methods %}
-                                <div class="col-md-4 mb-2">
-                                    <div class="form-check">
-                                        <input class="form-check-input cawl-method-checkbox" type="checkbox"
-                                               id="cawl-method-{{ code }}" value="{{ code }}"
-                                               {{ code in enabled_methods_list ? 'checked' }}>
-                                        <label class="form-check-label" for="cawl-method-{{ code }}">{{ method.name }}</label>
+                            <div class="col-md-6">
+                                <label class="form-label" for="pspid">{{ 'PSPID (Merchant ID)'|trans({}, d) }} <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="pspid" name="cawlpayment_configuration[pspid]" value="{{ config.pspid }}" required>
+                                <div class="form-text">{{ 'Your CAWL merchant identifier'|trans({}, d) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Environment & API credentials #}
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-globe"></i> {{ 'Environment & API Credentials'|trans({}, d) }}</div>
+                    <div class="card-body">
+
+                        <div class="mb-3">
+                            <label class="form-label d-block">{{ 'Active Environment'|trans({}, d) }}</label>
+                            <input type="radio" class="btn-check" name="cawlpayment_configuration[environment]" id="env-test" value="test" {{ not is_production ? 'checked' }}>
+                            <label class="btn btn-outline-primary" for="env-test"><i class="bi bi-flask"></i> {{ 'Test'|trans({}, d) }}</label>
+                            <input type="radio" class="btn-check" name="cawlpayment_configuration[environment]" id="env-prod" value="production" {{ is_production ? 'checked' }}>
+                            <label class="btn btn-outline-primary" for="env-prod"><i class="bi bi-globe"></i> {{ 'Production'|trans({}, d) }}</label>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label d-block">{{ 'Capture mode'|trans({}, d) }}</label>
+                            <input type="radio" class="btn-check" name="cawlpayment_configuration[capture_mode]" id="cap-sale" value="SALE" {{ config.capture_mode != 'PRE_AUTHORIZATION' ? 'checked' }}>
+                            <label class="btn btn-outline-primary" for="cap-sale"><i class="bi bi-cash"></i> {{ 'Direct capture'|trans({}, d) }}</label>
+                            <input type="radio" class="btn-check" name="cawlpayment_configuration[capture_mode]" id="cap-preauth" value="PRE_AUTHORIZATION" {{ config.capture_mode == 'PRE_AUTHORIZATION' ? 'checked' }}>
+                            <label class="btn btn-outline-primary" for="cap-preauth"><i class="bi bi-clock"></i> {{ 'Pre-authorization'|trans({}, d) }}</label>
+                            <div class="form-text">{{ 'Direct capture charges the card immediately (order paid at checkout). Pre-authorization only reserves the funds and requires a later capture.'|trans({}, d) }}</div>
+                        </div>
+
+                        <ul class="nav nav-tabs" role="tablist">
+                            <li class="nav-item"><a class="nav-link {{ not is_production ? 'active' }}" data-bs-toggle="tab" href="#creds-test">
+                                <i class="bi bi-flask"></i> {{ 'Test Credentials'|trans({}, d) }}
+                                <i class="bi {{ has_test_credentials ? 'bi-check-lg text-success' : 'bi-x-lg text-danger' }}"></i>
+                            </a></li>
+                            <li class="nav-item"><a class="nav-link {{ is_production ? 'active' }}" data-bs-toggle="tab" href="#creds-prod">
+                                <i class="bi bi-globe"></i> {{ 'Production Credentials'|trans({}, d) }}
+                                <i class="bi {{ has_prod_credentials ? 'bi-check-lg text-success' : 'bi-x-lg text-danger' }}"></i>
+                            </a></li>
+                        </ul>
+
+                        <div class="tab-content pt-3">
+
+                            {# --- Test credentials --- #}
+                            <div class="tab-pane fade {{ not is_production ? 'show active' }}" id="creds-test" role="tabpanel">
+                                <p>
+                                    <a href="https://portail.preprod.cawl-solutions.fr/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> {{ 'Open Test Merchant Portal'|trans({}, d) }}</a>
+                                    &nbsp;&nbsp;
+                                    <a href="https://signup.preprod.cawl-solutions.fr/" target="_blank" rel="noopener"><i class="bi bi-person-plus"></i> {{ 'Create Test Account'|trans({}, d) }}</a>
+                                </p>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="api_key_test">{{ 'API Key'|trans({}, d) }}</label>
+                                        <input type="password" class="form-control" id="api_key_test" name="cawlpayment_configuration[api_key_test]" autocomplete="off" placeholder="{{ has_test_credentials ? '••••••••' }}">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="api_secret_test">{{ 'API Secret'|trans({}, d) }}</label>
+                                        <input type="password" class="form-control" id="api_secret_test" name="cawlpayment_configuration[api_secret_test]" autocomplete="new-password" placeholder="{{ has_test_credentials ? '••••••••' }}">
                                     </div>
                                 </div>
-                            {% endfor %}
+                                <p class="text-muted mb-1"><i class="bi bi-link-45deg"></i> {{ 'Webhook Keys'|trans({}, d) }}</p>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="webhook_key_test">{{ 'Webhook Key'|trans({}, d) }}</label>
+                                        <input type="text" class="form-control" id="webhook_key_test" name="cawlpayment_configuration[webhook_key_test]" value="{{ webhook_key_test|default('') }}">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="webhook_secret_test">{{ 'Webhook Secret'|trans({}, d) }}</label>
+                                        <input type="password" class="form-control" id="webhook_secret_test" name="cawlpayment_configuration[webhook_secret_test]" autocomplete="new-password" placeholder="{{ webhook_key_test ? '••••••••' }}">
+                                    </div>
+                                </div>
+
+                                {# ngrok help #}
+                                <div class="card mb-3">
+                                    <div class="card-header" style="cursor:pointer" data-bs-toggle="collapse" data-bs-target="#ngrok-help">
+                                        <strong><i class="bi bi-wrench"></i> {{ 'Local testing with ngrok'|trans({}, d) }}</strong>
+                                        <span class="float-end text-muted small">{{ 'click to expand'|trans({}, d) }}</span>
+                                    </div>
+                                    <div id="ngrok-help" class="collapse">
+                                        <div class="card-body small">
+                                            <p>{{ 'In local development (DDEV), Worldline cannot reach'|trans({}, d) }} <code>*.ddev.site</code> {{ 'because it resolves to'|trans({}, d) }} <code>127.0.0.1</code> {{ 'on their servers. The return URL callback will never be called, which means the payment status will not be logged.'|trans({}, d) }}</p>
+                                            <p><strong>{{ 'Solution: expose DDEV via ngrok'|trans({}, d) }}</strong></p>
+                                            <ol>
+                                                <li>{{ 'Install ngrok:'|trans({}, d) }} <code>brew install ngrok</code></li>
+                                                <li>{{ 'Create a free account on'|trans({}, d) }} <a href="https://ngrok.com" target="_blank">ngrok.com</a>, <code>ngrok config add-authtoken &lt;token&gt;</code></li>
+                                                <li>{{ 'Start the tunnel in a dedicated terminal (keep it running):'|trans({}, d) }} <code>ddev share</code></li>
+                                                <li>{{ 'Copy the public URL (e.g.'|trans({}, d) }} <code>https://xxxx.ngrok-free.app</code>{{ ') and paste it in the field below.'|trans({}, d) }}</li>
+                                                <li>{{ 'Run'|trans({}, d) }} <code>ddev exec php Thelia cawlpayment:test-transaction</code></li>
+                                            </ol>
+                                            <p class="text-muted">{{ 'After payment, Worldline will redirect to the ngrok URL. The result (status, paymentId, isPaid) will appear in'|trans({}, d) }} <code>var/log/log-thelia.txt</code> {{ 'with the prefix'|trans({}, d) }} <code>[CawlPayment][test-return]</code>.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label" for="test_base_url">{{ 'Test return URL base (ngrok / tunnel)'|trans({}, d) }}</label>
+                                    <input type="text" class="form-control" id="test_base_url" name="cawlpayment_configuration[test_base_url]" value="{{ config.test_base_url|default('') }}" placeholder="https://xxxx.ngrok-free.app">
+                                    <div class="form-text">{{ 'Leave empty to use the site URL. Set to an ngrok/tunnel URL for local testing so Worldline can reach the return URL.'|trans({}, d) }}</div>
+                                </div>
+
+                                <hr>
+
+                                {# Test transaction launcher #}
+                                <h5><i class="bi bi-play-circle"></i> {{ 'Create a test transaction'|trans({}, d) }}</h5>
+                                <div class="row align-items-end">
+                                    <div class="col-md-3 mb-2">
+                                        <label class="form-label" for="test-amount">{{ 'Amount (€)'|trans({}, d) }}</label>
+                                        <input type="number" class="form-control" id="test-amount" value="10.00" min="0.01" step="0.01">
+                                    </div>
+                                    <div class="col-md-2 mb-2">
+                                        <label class="form-label" for="test-currency">{{ 'Currency'|trans({}, d) }}</label>
+                                        <input type="text" class="form-control" id="test-currency" value="EUR" maxlength="3">
+                                    </div>
+                                    <div class="col-md-4 mb-2">
+                                        <button type="button" class="btn btn-primary" id="btn-test-transaction"><i class="bi bi-play"></i> {{ 'Create test transaction'|trans({}, d) }}</button>
+                                    </div>
+                                </div>
+                                <div id="test-transaction-result"></div>
+
+                                <hr>
+
+                                {# Log viewer #}
+                                <h5>
+                                    <i class="bi bi-card-text"></i> {{ 'Module logs'|trans({}, d) }}
+                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="btn-refresh-logs"><i class="bi bi-arrow-repeat" id="refresh-logs-icon"></i> {{ 'Refresh'|trans({}, d) }}</button>
+                                </h5>
+                                <p class="text-muted small">
+                                    {{ 'Shows the last 50 lines from'|trans({}, d) }} <code>var/log/log-thelia.txt</code> {{ 'filtered on'|trans({}, d) }} <code>[CawlPayment]</code>.
+                                    {{ 'After a test payment, click Refresh and look for a'|trans({}, d) }} <code style="color:#6a9955">[CawlPayment][test-return]</code> {{ 'line.'|trans({}, d) }}<br>
+                                    {{ 'Key fields to check:'|trans({}, d) }} <strong>isPaid</strong>, <strong>status</strong>, <strong>statusCode</strong> {{ '(5 = authorised, 9 = captured, 0 = rejected)'|trans({}, d) }}.
+                                </p>
+                                <pre id="cawl-log-output" style="background:#1e1e1e;color:#d4d4d4;max-height:300px;overflow-y:auto;font-size:11px;padding:10px;border-radius:4px">{{ 'Loading...'|trans({}, d) }}</pre>
+                            </div>
+
+                            {# --- Production credentials --- #}
+                            <div class="tab-pane fade {{ is_production ? 'show active' }}" id="creds-prod" role="tabpanel">
+                                <p><a href="https://portail.cawl-solutions.fr/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> {{ 'Open Production Merchant Portal'|trans({}, d) }}</a></p>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="api_key_prod">{{ 'API Key'|trans({}, d) }}</label>
+                                        <input type="password" class="form-control" id="api_key_prod" name="cawlpayment_configuration[api_key_prod]" autocomplete="off" placeholder="{{ has_prod_credentials ? '••••••••' }}">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="api_secret_prod">{{ 'API Secret'|trans({}, d) }}</label>
+                                        <input type="password" class="form-control" id="api_secret_prod" name="cawlpayment_configuration[api_secret_prod]" autocomplete="new-password" placeholder="{{ has_prod_credentials ? '••••••••' }}">
+                                    </div>
+                                </div>
+                                <p class="text-muted mb-1"><i class="bi bi-link-45deg"></i> {{ 'Webhook Keys'|trans({}, d) }}</p>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="webhook_key_prod">{{ 'Webhook Key'|trans({}, d) }}</label>
+                                        <input type="text" class="form-control" id="webhook_key_prod" name="cawlpayment_configuration[webhook_key_prod]" value="{{ webhook_key_prod|default('') }}">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" for="webhook_secret_prod">{{ 'Webhook Secret'|trans({}, d) }}</label>
+                                        <input type="password" class="form-control" id="webhook_secret_prod" name="cawlpayment_configuration[webhook_secret_prod]" autocomplete="new-password" placeholder="{{ webhook_key_prod ? '••••••••' }}">
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </fieldset>
-                {% endfor %}
+                    </div>
+                </div>
+
+                {# Webhook URL #}
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-link-45deg"></i> {{ 'Webhook URL'|trans({}, d) }}</div>
+                    <div class="card-body">
+                        <p class="text-muted">{{ 'Copy this URL to your CAWL dashboard for payment notifications:'|trans({}, d) }}</p>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="webhook-url" value="{{ webhook_url }}" readonly>
+                            <button type="button" class="btn btn-outline-secondary" id="btn-copy-webhook"><i class="bi bi-clipboard"></i> {{ 'Copy'|trans({}, d) }}</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            {# ============ OPTIONS ============ #}
-            <div class="tab-pane fade" id="cawl-options" role="tabpanel">
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">{{ 'Capture mode'|trans({}, d) }}</label>
-                        <select name="cawlpayment_configuration[capture_mode]" class="form-control form-select">
-                            <option value="SALE" {{ config.capture_mode == 'SALE' ? 'selected' }}>{{ 'Immediate capture (SALE)'|trans({}, d) }}</option>
-                            <option value="PRE_AUTHORIZATION" {{ config.capture_mode == 'PRE_AUTHORIZATION' ? 'selected' }}>{{ 'Pre-authorization'|trans({}, d) }}</option>
-                        </select>
+            {# ==================== PAYMENT METHODS ==================== #}
+            <div class="tab-pane fade" id="tab-payment-methods" role="tabpanel">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-check2-square"></i> {{ 'Enable Payment Methods'|trans({}, d) }}</div>
+                    <div class="card-body">
+                        <p class="text-muted">{{ 'Select the payment methods you want to offer to your customers.'|trans({}, d) }}</p>
+
+                        <div id="payment-methods-not-configured" class="alert alert-info" style="display:none;">
+                            <i class="bi bi-info-circle"></i> <strong>{{ 'API credentials required'|trans({}, d) }}</strong><br>
+                            <span id="payment-methods-not-configured-text">{{ 'Please configure your API credentials in the "Credentials" tab first.'|trans({}, d) }}</span>
+                            <div class="mt-2"><a href="#tab-credentials" class="btn btn-primary btn-sm" data-bs-toggle="tab"><i class="bi bi-gear"></i> {{ 'Configure credentials'|trans({}, d) }}</a></div>
+                        </div>
+
+                        <div id="payment-methods-loading" class="text-center py-4" style="display:none;">
+                            <span class="spinner-border spinner-border-sm"></span> {{ 'Loading payment methods from API...'|trans({}, d) }}
+                        </div>
+
+                        <div id="payment-methods-error" class="alert alert-warning" style="display:none;">
+                            <i class="bi bi-exclamation-triangle"></i> <span id="payment-methods-error-text"></span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="btn-retry-methods"><i class="bi bi-arrow-repeat"></i> {{ 'Retry'|trans({}, d) }}</button>
+                        </div>
+
+                        <div id="payment-methods-container" style="display:none;"></div>
                     </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">{{ 'Checkout description'|trans({}, d) }}</label>
-                        <input type="text" name="cawlpayment_configuration[checkout_description]" class="form-control" value="{{ config.checkout_description }}">
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">{{ 'Minimum amount'|trans({}, d) }}</label>
-                        <input type="number" step="0.01" name="cawlpayment_configuration[min_amount]" class="form-control" value="{{ config.min_amount }}">
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">{{ 'Maximum amount (0 = no limit)'|trans({}, d) }}</label>
-                        <input type="number" step="0.01" name="cawlpayment_configuration[max_amount]" class="form-control" value="{{ config.max_amount }}">
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">{{ 'Test base URL (ngrok/tunnel for local testing)'|trans({}, d) }}</label>
-                    <input type="text" name="cawlpayment_configuration[test_base_url]" class="form-control" value="{{ config.test_base_url }}" placeholder="https://xxxx.ngrok-free.app">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">{{ 'Webhook IP whitelist (comma separated, CIDR allowed)'|trans({}, d) }}</label>
-                    <input type="text" name="cawlpayment_configuration[webhook_ip_whitelist]" class="form-control" value="{{ config.webhook_ip_whitelist }}">
-                </div>
-                <div class="form-check mb-2">
-                    <input class="form-check-input" type="checkbox" id="cawl-whitelist-enabled" name="cawlpayment_configuration[webhook_whitelist_enabled]" value="1" {{ config.webhook_whitelist_enabled == '1' ? 'checked' }}>
-                    <label class="form-check-label" for="cawl-whitelist-enabled">{{ 'Enable webhook IP whitelist'|trans({}, d) }}</label>
-                </div>
-                <div class="form-check mb-2">
-                    <input class="form-check-input" type="checkbox" id="cawl-enable-logging" name="cawlpayment_configuration[enable_logging]" value="1" {{ config.enable_logging == '1' ? 'checked' }}>
-                    <label class="form-check-label" for="cawl-enable-logging">{{ 'Enable logging'|trans({}, d) }}</label>
                 </div>
             </div>
+
+            {# ==================== OPTIONS ==================== #}
+            <div class="tab-pane fade" id="tab-options" role="tabpanel">
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-wrench"></i> {{ 'General Options'|trans({}, d) }}</div>
+                    <div class="card-body">
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="enable_logging" name="cawlpayment_configuration[enable_logging]" value="1" {{ config.enable_logging ? 'checked' }}>
+                            <label class="form-check-label" for="enable_logging">{{ 'Enable detailed logging'|trans({}, d) }}</label>
+                            <div class="form-text">{{ 'Log all API requests and responses for debugging'|trans({}, d) }}</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="checkout_description">{{ 'Checkout description'|trans({}, d) }}</label>
+                            <input type="text" class="form-control" id="checkout_description" name="cawlpayment_configuration[checkout_description]" value="{{ config.checkout_description }}">
+                            <div class="form-text">{{ 'Custom text displayed at checkout'|trans({}, d) }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-cash"></i> {{ 'Amount Limits'|trans({}, d) }}</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="min_amount">{{ 'Minimum amount'|trans({}, d) }}</label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="min_amount" name="cawlpayment_configuration[min_amount]" value="{{ config.min_amount }}" step="0.01" min="0">
+                                    <span class="input-group-text">EUR</span>
+                                </div>
+                                <div class="form-text">{{ '0 = no minimum'|trans({}, d) }}</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="max_amount">{{ 'Maximum amount'|trans({}, d) }}</label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="max_amount" name="cawlpayment_configuration[max_amount]" value="{{ config.max_amount }}" step="0.01" min="0">
+                                    <span class="input-group-text">EUR</span>
+                                </div>
+                                <div class="form-text">{{ '0 = no maximum'|trans({}, d) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-shield-lock"></i> {{ 'Webhook Security'|trans({}, d) }}</div>
+                    <div class="card-body">
+                        <p class="text-muted">{{ 'Configure IP restrictions for webhook access to enhance security.'|trans({}, d) }}</p>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="webhook_whitelist_enabled" name="cawlpayment_configuration[webhook_whitelist_enabled]" value="1" {{ config.webhook_whitelist_enabled == '1' ? 'checked' }}>
+                            <label class="form-check-label" for="webhook_whitelist_enabled">{{ 'Enable IP whitelist for webhooks'|trans({}, d) }}</label>
+                            <div class="form-text">{{ 'When disabled in test mode, all IPs are allowed. In production mode, the whitelist is always enforced if IPs are configured.'|trans({}, d) }}</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="webhook_ip_whitelist">{{ 'Webhook IP Whitelist'|trans({}, d) }}</label>
+                            <textarea class="form-control" id="webhook_ip_whitelist" name="cawlpayment_configuration[webhook_ip_whitelist]" rows="3" placeholder="192.168.1.1, 10.0.0.0/8, 172.16.0.0/12">{{ config.webhook_ip_whitelist }}</textarea>
+                            <div class="form-text">{{ 'Comma-separated list of allowed IPs or CIDR ranges (IPv4 only).'|trans({}, d) }}</div>
+                        </div>
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> <strong>{{ 'CAWL/Worldline IP Ranges:'|trans({}, d) }}</strong>
+                            {{ 'Contact CAWL support to obtain the official IP ranges for webhook notifications.'|trans({}, d) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# ==================== DOCUMENTATION ==================== #}
+            <div class="tab-pane fade" id="tab-documentation" role="tabpanel">
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-link-45deg"></i> {{ 'External Resources'|trans({}, d) }}</div>
+                    <div class="card-body">
+                        <a href="https://docs.ecommerce.cawl-solutions.fr/en/integration/how-to-integrate/server-sdks/php" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-text"></i> {{ 'PHP SDK Documentation'|trans({}, d) }}</a>
+                        <a href="https://docs.ecommerce.cawl-solutions.fr/en/integration/how-to-integrate" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-gear"></i> {{ 'Integration Guide'|trans({}, d) }}</a>
+                        <a href="https://docs.ecommerce.cawl-solutions.fr/" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-house"></i> {{ 'CAWL Documentation Portal'|trans({}, d) }}</a>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-credit-card"></i> {{ 'Test Cards'|trans({}, d) }}</div>
+                    <div class="card-body">
+                        <p class="text-muted">{{ 'Use these test card numbers in the test environment to simulate different payment scenarios.'|trans({}, d) }}</p>
+
+                        <div class="card border-success mb-3">
+                            <div class="card-header bg-success text-white"><i class="bi bi-check-lg"></i> {{ 'Successful Payment'|trans({}, d) }} (3DS Frictionless)</div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-bordered mb-0">
+                                    <tbody>
+                                        <tr><td><strong>Visa</strong></td><td><code>4330 2649 3634 4675</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>123</code></td></tr>
+                                        <tr><td><strong>Mastercard</strong></td><td><code>5137 0098 0194 3438</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>123</code></td></tr>
+                                        <tr><td><strong>American Express</strong></td><td><code>3714 4963 5311 004</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>1234</code></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card border-info mb-3">
+                            <div class="card-header bg-info text-white"><i class="bi bi-shield-lock"></i> {{ '3D Secure Challenge'|trans({}, d) }}</div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-bordered mb-0">
+                                    <tbody>
+                                        <tr><td><strong>Visa 3DS</strong></td><td><code>4874 9706 8667 2022</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>123</code></td></tr>
+                                        <tr><td><strong>Mastercard 3DS</strong></td><td><code>5130 2574 7453 3310</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>123</code></td></tr>
+                                        <tr><td><strong>Amex 3DS</strong></td><td><code>3799 4330 5931 143</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>1234</code></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card border-danger mb-3">
+                            <div class="card-header bg-danger text-white"><i class="bi bi-x-lg"></i> {{ 'Declined Payment'|trans({}, d) }}</div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-bordered mb-0">
+                                    <tbody>
+                                        <tr><td><strong>Visa {{ 'Declined'|trans({}, d) }}</strong></td><td><code>4450 0222 3797 3103</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>123</code></td></tr>
+                                        <tr><td><strong>Mastercard {{ 'Declined'|trans({}, d) }}</strong></td><td><code>5168 6453 0579 0452</code></td><td>{{ 'Any future date'|trans({}, d) }}</td><td>CVV: <code>123</code></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> <strong>{{ 'Important:'|trans({}, d) }}</strong>
+                            {{ 'These cards only work in test mode. Make sure your environment is set to "Test" before using them.'|trans({}, d) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
         <div class="mt-3">
-            <button type="submit" class="btn btn-primary">{{ 'Save configuration'|trans({}, d) }}</button>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> {{ 'Save Configuration'|trans({}, d) }}</button>
         </div>
     </form>
 </div>
 
 <script>
 (function () {
-    var form = document.getElementById('cawlpayment-config-form');
+    var form = document.getElementById('cawl-config-form');
     if (!form) return;
 
-    // Sync method checkboxes into the hidden enabled_methods field.
-    function syncMethods() {
-        var checked = Array.prototype.slice
-            .call(document.querySelectorAll('.cawl-method-checkbox:checked'))
-            .map(function (cb) { return cb.value; });
-        document.getElementById('cawl-enabled-methods').value = checked.join(',');
-    }
-    document.querySelectorAll('.cawl-method-checkbox').forEach(function (cb) {
-        cb.addEventListener('change', syncMethods);
-    });
-    form.addEventListener('submit', syncMethods);
+    var enabledMethodsStored = {{ config.enabled_methods|json_encode|raw }};
+    var currentEnvironment = {{ config.environment|default('test')|json_encode|raw }};
+    var pspidConfigured = {{ config.pspid ? 'true' : 'false' }};
+    var hasTestCreds = {{ has_test_credentials ? 'true' : 'false' }};
+    var hasProdCreds = {{ has_prod_credentials ? 'true' : 'false' }};
+    var routes = {
+        testConnection: {{ path('cawlpayment.admin.test_connection')|json_encode|raw }},
+        paymentProducts: {{ path('cawlpayment.admin.payment_products')|json_encode|raw }},
+        testTransaction: {{ path('cawlpayment.admin.test_transaction')|json_encode|raw }},
+        logs: {{ path('cawlpayment.admin.logs')|json_encode|raw }}
+    };
+    var i18n = {
+        connectionOk: {{ 'Connection successful'|trans({}, d)|json_encode|raw }},
+        connectionFail: {{ 'Connection failed'|trans({}, d)|json_encode|raw }},
+        checkoutCreated: {{ 'Checkout created'|trans({}, d)|json_encode|raw }},
+        openCheckout: {{ 'Open checkout'|trans({}, d)|json_encode|raw }},
+        requestFailed: {{ 'Request failed'|trans({}, d)|json_encode|raw }},
+        noMethods: {{ 'No payment methods available. Please check your API credentials.'|trans({}, d)|json_encode|raw }},
+        loadFailed: {{ 'Failed to load payment methods:'|trans({}, d)|json_encode|raw }},
+        noLogs: {{ 'No CawlPayment logs found.'|trans({}, d)|json_encode|raw }},
+        logsFailed: {{ 'Failed to load logs.'|trans({}, d)|json_encode|raw }},
+        copied: {{ 'Copied!'|trans({}, d)|json_encode|raw }},
+        pspidRequired: {{ 'PSPID is required.'|trans({}, d)|json_encode|raw }},
+        testCredsRequired: {{ 'Test API credentials are required for Test mode.'|trans({}, d)|json_encode|raw }},
+        prodCredsRequired: {{ 'Production API credentials are required for Production mode.'|trans({}, d)|json_encode|raw }},
+        groupCard: {{ 'Credit Cards'|trans({}, d)|json_encode|raw }},
+        groupRedirect: {{ 'Online Banking'|trans({}, d)|json_encode|raw }},
+        groupMobile: {{ 'Wallets'|trans({}, d)|json_encode|raw }},
+        groupCash: {{ 'Local Methods'|trans({}, d)|json_encode|raw }},
+        groupOther: {{ 'Other Payment Methods'|trans({}, d)|json_encode|raw }}
+    };
 
-    // Test API connection (uses currently saved credentials).
-    var testBtn = document.getElementById('cawl-test-connection');
-    if (testBtn) {
-        testBtn.addEventListener('click', function () {
-            var result = document.getElementById('cawl-test-result');
-            result.textContent = '…';
-            fetch('{{ path('cawlpayment.admin.test_connection') }}', {
-                method: 'POST',
-                headers: {'X-Requested-With': 'XMLHttpRequest'},
-                credentials: 'same-origin'
+    var credentialsConfigured = pspidConfigured && (
+        (currentEnvironment === 'test' && hasTestCreds) ||
+        (currentEnvironment === 'production' && hasProdCreds)
+    );
+    var missingMsg = '';
+    if (!pspidConfigured) missingMsg = i18n.pspidRequired;
+    else if (currentEnvironment === 'test' && !hasTestCreds) missingMsg = i18n.testCredsRequired;
+    else if (currentEnvironment === 'production' && !hasProdCreds) missingMsg = i18n.prodCredsRequired;
+
+    function $(sel) { return document.querySelector(sel); }
+    function escapeHtml(s) { var el = document.createElement('div'); el.textContent = s == null ? '' : s; return el.innerHTML; }
+
+    function updateEnabledMethods() {
+        var enabled = [];
+        document.querySelectorAll('#payment-methods-container .method-checkbox:checked').forEach(function (cb) {
+            if (cb.dataset.method) enabled.push(cb.dataset.method);
+        });
+        $('#enabled-methods-input').value = enabled.join(',');
+    }
+    form.addEventListener('submit', updateEnabledMethods);
+
+    // ---- test connection ----
+    $('#btn-test-connection').addEventListener('click', function () {
+        var btn = this, result = $('#test-result');
+        btn.disabled = true;
+        result.textContent = '…';
+        var body = new URLSearchParams({ _token: $('#csrf-token').value });
+        fetch(routes.testConnection, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                result.innerHTML = data.success
+                    ? '<span class="text-success"><i class="bi bi-check-lg"></i> ' + i18n.connectionOk + '</span>'
+                    : '<span class="text-danger"><i class="bi bi-x-lg"></i> ' + escapeHtml(data.error || data.message || i18n.connectionFail) + '</span>';
             })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    if (data.success) {
-                        result.innerHTML = '<span class="text-success">✓ ' + (data.message || 'OK') + '</span>';
-                    } else {
-                        result.innerHTML = '<span class="text-danger">✗ ' + (data.message || data.error || 'Error') + '</span>';
-                    }
-                })
-                .catch(function (e) {
-                    result.innerHTML = '<span class="text-danger">✗ ' + e + '</span>';
-                });
+            .catch(function (e) { result.innerHTML = '<span class="text-danger">✗ ' + escapeHtml(String(e)) + '</span>'; })
+            .finally(function () { btn.disabled = false; });
+    });
+
+    // ---- payment products (dynamic) ----
+    var GROUPS = ['card', 'redirect', 'mobile', 'cash', 'other'];
+    var GROUP_LABELS = { card: i18n.groupCard, redirect: i18n.groupRedirect, mobile: i18n.groupMobile, cash: i18n.groupCash, other: i18n.groupOther };
+
+    function renderProducts(products) {
+        var groups = {};
+        products.forEach(function (p) { var g = p.paymentMethod || 'other'; (groups[g] = groups[g] || []).push(p); });
+        var stored = (enabledMethodsStored || '').split(',').map(function (s) { return s.trim(); });
+        var html = '';
+        GROUPS.forEach(function (gk) {
+            if (!groups[gk] || !groups[gk].length) return;
+            html += '<h6 class="mt-2">' + escapeHtml(GROUP_LABELS[gk] || gk) + ' <span class="badge bg-secondary">' + groups[gk].length + '</span></h6><div class="row">';
+            groups[gk].forEach(function (p) {
+                var code = 'product_' + p.id;
+                var label = (p.displayHints && p.displayHints.label) || ('Product ' + p.id);
+                var logo = (p.displayHints && p.displayHints.logo) || '';
+                var checked = stored.indexOf(code) !== -1;
+                html += '<div class="col-6 col-md-3 mb-2"><div class="card payment-method-item h-100" data-method="' + code + '" style="cursor:pointer">'
+                    + '<div class="card-body d-flex align-items-center p-2">'
+                    + '<input type="checkbox" class="form-check-input method-checkbox me-2" data-method="' + code + '"' + (checked ? ' checked' : '') + '>'
+                    + (logo ? '<img src="' + escapeHtml(logo) + '" alt="" style="max-width:40px;max-height:28px;object-fit:contain" class="me-2">' : '')
+                    + '<small>' + escapeHtml(label) + '</small></div></div></div>';
+            });
+            html += '</div>';
+        });
+        var container = $('#payment-methods-container');
+        container.innerHTML = html;
+        container.querySelectorAll('.payment-method-item').forEach(function (item) {
+            item.addEventListener('click', function (e) {
+                if (e.target.classList.contains('method-checkbox')) return;
+                var cb = item.querySelector('.method-checkbox');
+                cb.checked = !cb.checked;
+                updateEnabledMethods();
+            });
+        });
+        container.querySelectorAll('.method-checkbox').forEach(function (cb) {
+            cb.addEventListener('change', updateEnabledMethods);
         });
     }
+
+    function loadPaymentProducts() {
+        var notCfg = $('#payment-methods-not-configured'), loading = $('#payment-methods-loading'),
+            error = $('#payment-methods-error'), container = $('#payment-methods-container');
+        if (!credentialsConfigured) {
+            if (missingMsg) $('#payment-methods-not-configured-text').textContent = missingMsg;
+            notCfg.style.display = 'block'; loading.style.display = 'none'; error.style.display = 'none'; container.style.display = 'none';
+            return;
+        }
+        notCfg.style.display = 'none'; loading.style.display = 'block'; error.style.display = 'none'; container.style.display = 'none';
+        fetch(routes.paymentProducts, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                loading.style.display = 'none';
+                if (data.success && data.products && data.products.length) {
+                    renderProducts(data.products);
+                    container.style.display = 'block';
+                } else {
+                    $('#payment-methods-error-text').textContent = data.error || i18n.noMethods;
+                    error.style.display = 'block';
+                }
+            })
+            .catch(function (err) {
+                loading.style.display = 'none';
+                $('#payment-methods-error-text').textContent = i18n.loadFailed + ' ' + err.message;
+                error.style.display = 'block';
+            });
+    }
+    var retryBtn = $('#btn-retry-methods');
+    if (retryBtn) retryBtn.addEventListener('click', loadPaymentProducts);
+    loadPaymentProducts();
+
+    // ---- test transaction ----
+    $('#btn-test-transaction').addEventListener('click', function () {
+        var btn = this, result = $('#test-transaction-result');
+        var amount = Math.round((parseFloat($('#test-amount').value) || 10) * 100);
+        var currency = ($('#test-currency').value || 'EUR').trim().toUpperCase();
+        btn.disabled = true; result.innerHTML = '';
+        var body = new URLSearchParams({ amount: amount, currency: currency });
+        fetch(routes.testTransaction, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.success) {
+                    result.innerHTML = '<div class="alert alert-success mt-2"><strong><i class="bi bi-check-lg"></i> ' + i18n.checkoutCreated + '</strong><br>ID : <code>'
+                        + escapeHtml(String(data.hostedCheckoutId)) + '</code><br><a href="' + escapeHtml(data.checkoutUrl) + '" target="_blank" class="btn btn-success btn-sm mt-2"><i class="bi bi-box-arrow-up-right"></i> ' + i18n.openCheckout + '</a></div>';
+                } else {
+                    result.innerHTML = '<div class="alert alert-danger mt-2"><i class="bi bi-x-lg"></i> ' + escapeHtml(data.error || i18n.requestFailed) + '</div>';
+                }
+            })
+            .catch(function (e) { result.innerHTML = '<div class="alert alert-danger mt-2">' + escapeHtml(String(e)) + '</div>'; })
+            .finally(function () { btn.disabled = false; });
+    });
+
+    // ---- logs ----
+    function loadLogs() {
+        fetch(routes.logs, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var pre = $('#cawl-log-output');
+                if (!data.lines || !data.lines.length) { pre.textContent = i18n.noLogs; return; }
+                pre.innerHTML = data.lines.map(function (line) {
+                    var style = '';
+                    if (line.indexOf('[test-return]') !== -1) style = 'color:#6a9955';
+                    else if (line.indexOf('Erreur') !== -1 || line.indexOf('Error') !== -1) style = 'color:#f44747';
+                    return '<span style="' + style + '">' + escapeHtml(line) + '</span>';
+                }).join('\n');
+                pre.scrollTop = pre.scrollHeight;
+            })
+            .catch(function () { $('#cawl-log-output').textContent = i18n.logsFailed; });
+    }
+    $('#btn-refresh-logs').addEventListener('click', function () {
+        var icon = $('#refresh-logs-icon');
+        icon.classList.add('spin');
+        loadLogs();
+        setTimeout(function () { icon.classList.remove('spin'); }, 600);
+    });
+    loadLogs();
+
+    // ---- copy webhook ----
+    $('#btn-copy-webhook').addEventListener('click', function () {
+        var input = $('#webhook-url'), btn = this, orig = btn.innerHTML;
+        input.select();
+        var done = function () { btn.innerHTML = '<i class="bi bi-check-lg"></i> ' + i18n.copied; setTimeout(function () { btn.innerHTML = orig; }, 2000); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(input.value).then(done).catch(function () { document.execCommand('copy'); done(); });
+        } else { document.execCommand('copy'); done(); }
+    });
 })();
 </script>
