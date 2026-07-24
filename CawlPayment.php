@@ -8,7 +8,6 @@ use CawlPayment\Service\CawlApiService;
 use CawlPayment\Service\CredentialsEncryptionService;
 use Propel\Runtime\Connection\ConnectionInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ServicesConfigurator;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Thelia\Model\Order;
 use Thelia\Module\AbstractPaymentModule;
@@ -154,17 +153,44 @@ class CawlPayment extends AbstractPaymentModule
                 $result['RETURNMAC']
             );
 
-            return new RedirectResponse($checkoutUrl);
+            return $this->browserRedirect($checkoutUrl);
 
         } catch (\Exception $e) {
             // Log error with full details
             Tlog::getInstance()->error('[CawlPayment] Payment error: ' . $e->getMessage());
 
             // Redirect to failure page with generic message (don't expose internal error details)
-            return new RedirectResponse(
+            return $this->browserRedirect(
                 URL::getInstance()->absoluteUrl('/order/failed/' . $order->getId(), ['error' => urlencode('Payment initialization failed')])
             );
         }
+    }
+
+    /**
+     * Return a 200 response that forwards the browser to $url via a GET navigation.
+     *
+     * The flexy checkout controller only relays the payment module response when
+     * its status code is 200 (FlexyBundle\Controller\CheckoutController::payAction),
+     * so a raw RedirectResponse (302) to the hosted checkout would be silently
+     * dropped. Returning a 200 page that redirects client-side keeps the flow
+     * working with the native flexy checkout — no template override required — and
+     * uses a GET navigation, as expected by the Worldline hosted checkout URL.
+     */
+    private function browserRedirect(string $url): Response
+    {
+        $htmlUrl = htmlspecialchars($url, ENT_QUOTES);
+        $jsUrl = json_encode($url, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+
+        return new Response(
+            '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+            . '<meta http-equiv="refresh" content="0;url=' . $htmlUrl . '">'
+            . '<title>Redirecting…</title></head>'
+            . '<body>Redirecting to the payment page… '
+            . '<a href="' . $htmlUrl . '">Continue</a>'
+            . '<script>window.location.replace(' . $jsUrl . ');</script>'
+            . '</body></html>',
+            Response::HTTP_OK
+        );
     }
 
     /**
