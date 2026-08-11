@@ -58,7 +58,7 @@ class PaymentController extends BaseFrontController
         // Verify payment method is enabled
         if (!$module->isPaymentMethodEnabled($methodCode)) {
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => 'Invalid payment method'])
+                $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Invalid payment method'])
             );
         }
 
@@ -89,7 +89,7 @@ class PaymentController extends BaseFrontController
 
             // Redirect to failure page with generic error message (don't expose internal details)
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment initialization failed')])
+                $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Payment initialization failed'])
             );
         }
     }
@@ -137,27 +137,45 @@ class PaymentController extends BaseFrontController
             if ($transaction && $transaction->getHostedCheckoutId()) {
                 $statusResponse = $apiService->getHostedCheckoutStatus($transaction->getHostedCheckoutId());
 
-                // Check if payment is successful
-                if (isset($statusResponse['isPaid']) && $statusResponse['isPaid']) {
-                    // Defense in depth: only confirm when the paid amount/currency
-                    // match the order total.
-                    if ($apiService->amountMatchesOrder(
-                        $order,
-                        $statusResponse['paidAmount'] ?? null,
-                        $statusResponse['paidCurrency'] ?? null
-                    )) {
-                        // Update order status to PAID
-                        $this->confirmPayment($order, $statusResponse['paymentId'] ?? $transaction->getTransactionRef());
-                    } else {
-                        \Thelia\Log\Tlog::getInstance()->error(sprintf(
-                            '[CawlPayment] SECURITY: amount/currency mismatch on return for order #%d - not confirming, webhook will handle',
-                            $orderId
-                        ));
+                if (!empty($statusResponse['success'])) {
+                    // Payment captured/paid: confirm and send to the order confirmation page.
+                    if (!empty($statusResponse['isPaid'])) {
+                        // Defense in depth: only confirm when the paid amount/currency
+                        // match the order total.
+                        if ($apiService->amountMatchesOrder(
+                            $order,
+                            $statusResponse['paidAmount'] ?? null,
+                            $statusResponse['paidCurrency'] ?? null
+                        )) {
+                            // Update order status to PAID
+                            $this->confirmPayment($order, $statusResponse['paymentId'] ?? $transaction->getTransactionRef());
+                        } else {
+                            \Thelia\Log\Tlog::getInstance()->error(sprintf(
+                                '[CawlPayment] SECURITY: amount/currency mismatch on return for order #%d - not confirming, webhook will handle',
+                                $orderId
+                            ));
+                        }
+
+                        return new RedirectResponse(
+                            URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
+                        );
+                    }
+
+                    // Not paid: a definitive failure (rejected/cancelled) or an
+                    // abandoned checkout (no payment created) sends the customer to
+                    // the order failure page. Anything else is still in progress and
+                    // will be finalized by the webhook.
+                    $paymentStatus = $statusResponse['paymentStatus'] ?? null;
+                    if ($paymentStatus === null || $apiService->isFailureStatus($paymentStatus)) {
+                        return new RedirectResponse(
+                            $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Payment failed'])
+                        );
                     }
                 }
             }
 
-            // Redirect to order confirmation
+            // Payment still pending, or status could not be determined: show the
+            // order page; the webhook will finalize the status.
             return new RedirectResponse(
                 URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
             );
@@ -203,7 +221,7 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode($message)])
+            $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => $message])
         );
     }
 
@@ -237,7 +255,7 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment cancelled')])
+            $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Payment cancelled'])
         );
     }
 

@@ -811,6 +811,17 @@ class CawlApiService
     }
 
     /**
+     * Check if a payment status indicates a definitive failure (rejected by the
+     * acquirer or cancelled). Used on the hosted checkout return to send the
+     * customer to the order failure page. Any other non-paid status is treated
+     * as still in progress (the webhook will finalize it).
+     */
+    public function isFailureStatus(string $status): bool
+    {
+        return in_array($status, ['CANCELLED', 'REJECTED', 'REJECTED_CAPTURE'], true);
+    }
+
+    /**
      * Apply the configured capture mode to a hosted checkout request.
      *
      * SALE captures immediately (order paid at checkout); PRE_AUTHORIZATION only

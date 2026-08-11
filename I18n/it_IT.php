@@ -113,8 +113,6 @@ return [
     'Enable detailed logging' => 'Attiva log dettagliati',
     'Log API requests and responses for debugging' => 'Registra richieste e risposte API per il debug',
     'Log all API requests and responses for debugging' => 'Registra tutte le richieste e risposte API per il debug',
-    'Checkout description' => 'Descrizione del pagamento',
-    'Custom text displayed at checkout' => 'Testo personalizzato visualizzato al checkout',
     'Minimum Order Amount' => 'Importo minimo dell\'ordine',
     'Minimum amount' => 'Importo minimo',
     'Maximum amount' => 'Importo massimo',
