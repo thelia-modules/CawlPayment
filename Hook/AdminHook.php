@@ -58,7 +58,7 @@ class AdminHook extends BaseHook
             'min_amount' => CawlPayment::getConfigValue('min_amount', '0'),
             'max_amount' => CawlPayment::getConfigValue('max_amount', '0'),
             'webhook_ip_whitelist' => CawlPayment::getConfigValue('webhook_ip_whitelist', ''),
-            'webhook_whitelist_enabled' => CawlPayment::getConfigValue('webhook_whitelist_enabled', '1'),
+            'webhook_whitelist_enabled' => CawlPayment::getConfigValue('webhook_whitelist_enabled', '0'),
             'test_base_url' => CawlPayment::getConfigValue('test_base_url', ''),
         ];
 
