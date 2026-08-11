@@ -58,7 +58,7 @@ class PaymentController extends BaseFrontController
         // Verify payment method is enabled
         if (!$module->isPaymentMethodEnabled($methodCode)) {
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => 'Invalid payment method'])
+                $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Invalid payment method'])
             );
         }
 
@@ -89,7 +89,7 @@ class PaymentController extends BaseFrontController
 
             // Redirect to failure page with generic error message (don't expose internal details)
             return new RedirectResponse(
-                URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment initialization failed')])
+                $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Payment initialization failed'])
             );
         }
     }
@@ -168,7 +168,7 @@ class PaymentController extends BaseFrontController
                     $paymentStatus = $statusResponse['paymentStatus'] ?? null;
                     if ($paymentStatus === null || $apiService->isFailureStatus($paymentStatus)) {
                         return new RedirectResponse(
-                            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment failed')])
+                            $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Payment failed'])
                         );
                     }
                 }
@@ -221,7 +221,7 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode($message)])
+            $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => $message])
         );
     }
 
@@ -255,7 +255,7 @@ class PaymentController extends BaseFrontController
         }
 
         return new RedirectResponse(
-            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment cancelled')])
+            $this->retrieveUrlFromRouteId('order.failed', [], ['order_id' => $orderId, 'message' => 'Payment cancelled'])
         );
     }
 
