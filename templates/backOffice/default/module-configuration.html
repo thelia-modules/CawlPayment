@@ -469,6 +469,17 @@
                                 {intl d='cawlpayment' l='Custom text displayed at checkout'}
                             </p>
                         </div>
+                        <div class="form-group">
+                            <label for="hosted_checkout_variant">
+                                {intl d='cawlpayment' l='Hosted checkout page (variant)'}
+                            </label>
+                            <input type="text" class="form-control" id="hosted_checkout_variant"
+                                   name="cawlpayment_configuration[hosted_checkout_variant]"
+                                   value="{$config.hosted_checkout_variant|escape:'html'}">
+                            <p class="help-block">
+                                {intl d='cawlpayment' l='Name or ID of the hosted checkout page template configured in the Worldline portal. Leave empty to use the account default.'}
+                            </p>
+                        </div>
                     </div>
                 </div>
 

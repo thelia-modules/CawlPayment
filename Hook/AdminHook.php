@@ -54,6 +54,7 @@ class AdminHook extends BaseHook
             'enabled_methods' => CawlPayment::getConfigValue('enabled_methods', ''),
             'enable_logging' => CawlPayment::getConfigValue('enable_logging', '1'),
             'checkout_description' => CawlPayment::getConfigValue('checkout_description', ''),
+            'hosted_checkout_variant' => CawlPayment::getConfigValue('hosted_checkout_variant', ''),
             'min_amount' => CawlPayment::getConfigValue('min_amount', '0'),
             'max_amount' => CawlPayment::getConfigValue('max_amount', '0'),
             'webhook_ip_whitelist' => CawlPayment::getConfigValue('webhook_ip_whitelist', ''),
