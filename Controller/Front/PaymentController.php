@@ -137,27 +137,45 @@ class PaymentController extends BaseFrontController
             if ($transaction && $transaction->getHostedCheckoutId()) {
                 $statusResponse = $apiService->getHostedCheckoutStatus($transaction->getHostedCheckoutId());
 
-                // Check if payment is successful
-                if (isset($statusResponse['isPaid']) && $statusResponse['isPaid']) {
-                    // Defense in depth: only confirm when the paid amount/currency
-                    // match the order total.
-                    if ($apiService->amountMatchesOrder(
-                        $order,
-                        $statusResponse['paidAmount'] ?? null,
-                        $statusResponse['paidCurrency'] ?? null
-                    )) {
-                        // Update order status to PAID
-                        $this->confirmPayment($order, $statusResponse['paymentId'] ?? $transaction->getTransactionRef());
-                    } else {
-                        \Thelia\Log\Tlog::getInstance()->error(sprintf(
-                            '[CawlPayment] SECURITY: amount/currency mismatch on return for order #%d - not confirming, webhook will handle',
-                            $orderId
-                        ));
+                if (!empty($statusResponse['success'])) {
+                    // Payment captured/paid: confirm and send to the order confirmation page.
+                    if (!empty($statusResponse['isPaid'])) {
+                        // Defense in depth: only confirm when the paid amount/currency
+                        // match the order total.
+                        if ($apiService->amountMatchesOrder(
+                            $order,
+                            $statusResponse['paidAmount'] ?? null,
+                            $statusResponse['paidCurrency'] ?? null
+                        )) {
+                            // Update order status to PAID
+                            $this->confirmPayment($order, $statusResponse['paymentId'] ?? $transaction->getTransactionRef());
+                        } else {
+                            \Thelia\Log\Tlog::getInstance()->error(sprintf(
+                                '[CawlPayment] SECURITY: amount/currency mismatch on return for order #%d - not confirming, webhook will handle',
+                                $orderId
+                            ));
+                        }
+
+                        return new RedirectResponse(
+                            URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
+                        );
+                    }
+
+                    // Not paid: a definitive failure (rejected/cancelled) or an
+                    // abandoned checkout (no payment created) sends the customer to
+                    // the order failure page. Anything else is still in progress and
+                    // will be finalized by the webhook.
+                    $paymentStatus = $statusResponse['paymentStatus'] ?? null;
+                    if ($paymentStatus === null || $apiService->isFailureStatus($paymentStatus)) {
+                        return new RedirectResponse(
+                            URL::getInstance()->absoluteUrl('/order/failed/' . $orderId, ['error' => urlencode('Payment failed')])
+                        );
                     }
                 }
             }
 
-            // Redirect to order confirmation
+            // Payment still pending, or status could not be determined: show the
+            // order page; the webhook will finalize the status.
             return new RedirectResponse(
                 URL::getInstance()->absoluteUrl('/order/placed/' . $orderId)
             );
