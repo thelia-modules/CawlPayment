@@ -113,8 +113,6 @@ return [
     'Enable detailed logging' => 'Detaillierte Protokollierung aktivieren',
     'Log API requests and responses for debugging' => 'API-Anfragen und -Antworten für Debugging protokollieren',
     'Log all API requests and responses for debugging' => 'Alle API-Anfragen und -Antworten für Debugging protokollieren',
-    'Checkout description' => 'Zahlungsbeschreibung',
-    'Custom text displayed at checkout' => 'Benutzerdefinierter Text beim Checkout',
     'Minimum Order Amount' => 'Mindestbestellbetrag',
     'Minimum amount' => 'Mindestbetrag',
     'Maximum amount' => 'Höchstbetrag',

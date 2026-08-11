@@ -126,9 +126,9 @@ class ConfigurationForm extends BaseForm
                 'required' => false,
             ])
 
-            ->add('checkout_description', TextType::class, [
-                'label' => $this->trans('Checkout description'),
-                'label_attr' => ['help' => $this->trans('Custom text displayed at checkout')],
+            ->add('hosted_checkout_variant', TextType::class, [
+                'label' => $this->trans('Hosted checkout page (variant)'),
+                'label_attr' => ['help' => $this->trans('Name or ID of the hosted checkout page template configured in the Worldline portal. Leave empty to use the account default.')],
                 'required' => false,
             ])
 
