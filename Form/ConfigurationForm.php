@@ -126,11 +126,6 @@ class ConfigurationForm extends BaseForm
                 'required' => false,
             ])
 
-            ->add('checkout_description', TextType::class, [
-                'label' => $this->trans('Checkout description'),
-                'label_attr' => ['help' => $this->trans('Custom text displayed at checkout')],
-                'required' => false,
-            ])
 
             ->add('hosted_checkout_variant', TextType::class, [
                 'label' => $this->trans('Hosted checkout page (variant)'),
