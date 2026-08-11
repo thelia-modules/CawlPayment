@@ -343,6 +343,7 @@ class CawlApiService
             $hostedCheckoutInput->setReturnUrl($returnUrl);
             $hostedCheckoutInput->setLocale($this->getLocale());
             $hostedCheckoutInput->setShowResultPage(false);
+            $this->applyHostedCheckoutVariant($hostedCheckoutInput);
 
             // Restrict the hosted checkout to the enabled payment methods. If a
             // specific method was requested, restrict to that one; otherwise fall
@@ -572,6 +573,7 @@ class CawlApiService
             $hostedCheckoutInput->setReturnUrl($returnUrl);
             $hostedCheckoutInput->setLocale($this->getLocale());
             $hostedCheckoutInput->setShowResultPage(false);
+            $this->applyHostedCheckoutVariant($hostedCheckoutInput);
 
             // Restrict the test checkout to the methods enabled in the module config,
             // for parity with production createHostedCheckout().
@@ -820,6 +822,22 @@ class CawlApiService
         $cardInput = new CardPaymentMethodSpecificInput();
         $cardInput->setAuthorizationMode($this->getCaptureAuthorizationMode());
         $request->setCardPaymentMethodSpecificInput($cardInput);
+    }
+
+    /**
+     * Apply the configured hosted checkout page (variant) to the request.
+     *
+     * The variant identifies a payment page template configured in the Worldline
+     * portal. When left empty in the module config, no variant is sent and the
+     * account default page applies.
+     */
+    private function applyHostedCheckoutVariant(HostedCheckoutSpecificInput $input): void
+    {
+        $variant = trim((string) CawlPayment::getConfigValue('hosted_checkout_variant', ''));
+
+        if ($variant !== '') {
+            $input->setVariant($variant);
+        }
     }
 
     /**

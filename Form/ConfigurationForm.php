@@ -132,6 +132,12 @@ class ConfigurationForm extends BaseForm
                 'required' => false,
             ])
 
+            ->add('hosted_checkout_variant', TextType::class, [
+                'label' => $this->trans('Hosted checkout page (variant)'),
+                'label_attr' => ['help' => $this->trans('Name or ID of the hosted checkout page template configured in the Worldline portal. Leave empty to use the account default.')],
+                'required' => false,
+            ])
+
             ->add('min_amount', NumberType::class, [
                 'label' => $this->trans('Minimum amount'),
                 'label_attr' => ['help' => $this->trans('Minimum order amount to display this payment method (0 = no minimum)')],
