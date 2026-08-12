@@ -272,9 +272,9 @@
                             <div class="form-text">{{ 'Log all API requests and responses for debugging'|trans({}, d) }}</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label" for="checkout_description">{{ 'Checkout description'|trans({}, d) }}</label>
-                            <input type="text" class="form-control" id="checkout_description" name="cawlpayment_configuration[checkout_description]" value="{{ config.checkout_description }}">
-                            <div class="form-text">{{ 'Custom text displayed at checkout'|trans({}, d) }}</div>
+                            <label class="form-label" for="hosted_checkout_variant">{{ 'Hosted checkout page (variant)'|trans({}, d) }}</label>
+                            <input type="text" class="form-control" id="hosted_checkout_variant" name="cawlpayment_configuration[hosted_checkout_variant]" value="{{ config.hosted_checkout_variant }}">
+                            <div class="form-text">{{ 'Name or ID of the hosted checkout page template configured in the Worldline portal. Leave empty to use the account default.'|trans({}, d) }}</div>
                         </div>
                     </div>
                 </div>

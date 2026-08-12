@@ -113,8 +113,6 @@ return [
     'Enable detailed logging' => 'Enable detailed logging',
     'Log API requests and responses for debugging' => 'Log API requests and responses for debugging',
     'Log all API requests and responses for debugging' => 'Log all API requests and responses for debugging',
-    'Checkout description' => 'Checkout description',
-    'Custom text displayed at checkout' => 'Custom text displayed at checkout',
     'Minimum Order Amount' => 'Minimum Order Amount',
     'Minimum amount' => 'Minimum amount',
     'Maximum amount' => 'Maximum amount',

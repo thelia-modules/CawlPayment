@@ -9,7 +9,23 @@ et ce projet adhère au [Versionnement Sémantique](https://semver.org/lang/fr/)
 
 ## [Unreleased] - Compatibilité Thelia 3 (branche twig)
 
+### Ajouté
+- Champ de configuration **`hosted_checkout_variant`** : nom ou identifiant du modèle de page
+  de paiement hébergée configuré dans le portail Worldline. Laissé vide, la page par défaut du
+  compte s'applique. Appliqué aux checkouts de production et de test (ports depuis `main`).
+
+### Modifié
+- Whitelist IP des webhooks **désactivée par défaut** (`webhook_whitelist_enabled` : `1` → `0`),
+  pour éviter de bloquer tous les webhooks sur une installation neuve sans IP configurée.
+- Champ de configuration `checkout_description` supprimé (jamais exploité à l'affichage).
+
 ### Corrigé
+- Retour de paiement : un paiement rejeté, annulé ou un checkout abandonné renvoie désormais vers
+  la page d'échec (`checkout_failed`) au lieu de la page de confirmation. Les statuts non
+  définitifs continuent d'être finalisés par le webhook. URLs d'échec construites depuis la route
+  flexy plutôt qu'un chemin en dur (port depuis `main`, adapté à `/checkout/failed`).
+
+### Corrigé (compatibilité)
 - Compatibilité Thelia 3 / Symfony 7.4 / PHP 8.4 (`dev-twig`) :
   - Namespace `Thelia\Core\Install\Database` pour la création de table (`postActivation`).
   - Injection de `%kernel.environment%` dans `TestTransactionCommand` (plus de `getContainer()`).

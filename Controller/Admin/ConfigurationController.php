@@ -132,7 +132,7 @@ class ConfigurationController extends BaseAdminController
             // Save options
             $enableLogging = isset($formData['enable_logging']) ? '1' : '0';
             CawlPayment::setConfigValue('enable_logging', $enableLogging);
-            CawlPayment::setConfigValue('checkout_description', $formData['checkout_description'] ?? '');
+            CawlPayment::setConfigValue('hosted_checkout_variant', $formData['hosted_checkout_variant'] ?? '');
             CawlPayment::setConfigValue('min_amount', $formData['min_amount'] ?? '0');
             CawlPayment::setConfigValue('max_amount', $formData['max_amount'] ?? '0');
 

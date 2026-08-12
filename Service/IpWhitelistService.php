@@ -23,7 +23,7 @@ class IpWhitelistService
     public function isIpAllowed(string $clientIp): bool
     {
         // Vérifier si la whitelist est activée
-        $whitelistEnabled = (bool) CawlPayment::getConfigValue('webhook_whitelist_enabled', '1');
+        $whitelistEnabled = (bool) CawlPayment::getConfigValue('webhook_whitelist_enabled', '0');
 
         $module = new CawlPayment();
 
@@ -59,7 +59,7 @@ class IpWhitelistService
      */
     public function isStrict(): bool
     {
-        $enabled = (bool) CawlPayment::getConfigValue('webhook_whitelist_enabled', '1');
+        $enabled = (bool) CawlPayment::getConfigValue('webhook_whitelist_enabled', '0');
 
         return $enabled && !empty($this->getAllowedIps());
     }

@@ -13,7 +13,6 @@ use Thelia\Model\Order;
 use Thelia\Module\AbstractPaymentModule;
 use Thelia\Core\Install\Database;
 use Thelia\Log\Tlog;
-use Thelia\Tools\URL;
 
 /**
  * CawlPayment - CAWL Solutions Payment Module for Thelia 3
@@ -164,7 +163,7 @@ class CawlPayment extends AbstractPaymentModule
 
             // Redirect to failure page with generic message (don't expose internal error details)
             return $this->browserRedirect(
-                URL::getInstance()->absoluteUrl('/checkout/failed', ['order_id' => $order->getId(), 'message' => 'Payment initialization failed'])
+                $this->getPaymentFailurePageUrl($order->getId(), 'Payment initialization failed')
             );
         }
     }
