@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Controller\Front\BaseFrontController;
 use Thelia\Core\Event\Order\OrderEvent;
 use Thelia\Core\Event\TheliaEvents;
@@ -127,72 +128,115 @@ class PaymentController extends BaseFrontController
             return $this->pageNotFound();
         }
 
-        try {
-            // Get payment status from CAWL
-            $apiService = $this->apiService;
+        // Find hosted checkout ID from transaction
+        $transaction = CawlTransactionQuery::create()
+            ->filterByOrderId($orderId)
+            ->orderByCreatedAt('desc')
+            ->findOne();
 
-            // Find hosted checkout ID from transaction
-            $transaction = CawlTransactionQuery::create()
-                ->filterByOrderId($orderId)
-                ->orderByCreatedAt('desc')
-                ->findOne();
+        // Deliberately NOT wrapped in a try/catch covering the whole method: the two
+        // fallible steps (status call, order confirmation) are guarded individually
+        // below, while the redirect decision stays unguarded. A blanket catch here
+        // used to turn any error - including a plain bug - into the confirmation
+        // page, reporting a rejected payment as accepted.
+        $statusResponse = null;
+        if ($transaction && $transaction->getHostedCheckoutId()) {
+            $statusResponse = $this->fetchHostedCheckoutStatus($transaction->getHostedCheckoutId(), (int) $orderId);
+        }
 
-            if ($transaction && $transaction->getHostedCheckoutId()) {
-                $statusResponse = $apiService->getHostedCheckoutStatus($transaction->getHostedCheckoutId());
-
-                if (!empty($statusResponse['success'])) {
-                    // Payment captured/paid: confirm and send to the order confirmation page.
-                    if (!empty($statusResponse['isPaid'])) {
-                        // Defense in depth: only confirm when the paid amount/currency
-                        // match the order total.
-                        if ($apiService->amountMatchesOrder(
-                            $order,
-                            $statusResponse['paidAmount'] ?? null,
-                            $statusResponse['paidCurrency'] ?? null
-                        )) {
-                            // Update order status to PAID
-                            $this->confirmPayment($order, $statusResponse['paymentId'] ?? $transaction->getTransactionRef());
-                        } else {
-                            \Thelia\Log\Tlog::getInstance()->error(sprintf(
-                                '[CawlPayment] SECURITY: amount/currency mismatch on return for order #%d - not confirming, webhook will handle',
-                                $orderId
-                            ));
-                        }
-
-                        return new RedirectResponse(
-                            // flexy has no legacy "order-placed" template; use its confirmation route.
-                            URL::getInstance()->absoluteUrl('/checkout/confirm')
-                        );
-                    }
-
-                    // Not paid: a definitive failure (rejected/cancelled) or an
-                    // abandoned checkout (no payment created) sends the customer to
-                    // the order failure page. Anything else is still in progress and
-                    // will be finalized by the webhook.
-                    $paymentStatus = $statusResponse['paymentStatus'] ?? null;
-                    if ($paymentStatus === null || $apiService->isFailureStatus($paymentStatus)) {
-                        return new RedirectResponse(
-                            $this->getFailureUrl($orderId, 'Payment failed')
-                        );
-                    }
+        if (!empty($statusResponse['success'])) {
+            // Payment captured/paid: confirm and send to the order confirmation page.
+            if (!empty($statusResponse['isPaid'])) {
+                // Defense in depth: only confirm when the paid amount/currency
+                // match the order total.
+                if ($this->apiService->amountMatchesOrder(
+                    $order,
+                    $statusResponse['paidAmount'] ?? null,
+                    $statusResponse['paidCurrency'] ?? null
+                )) {
+                    // Update order status to PAID
+                    $this->confirmPaymentOrLog($order, $statusResponse['paymentId'] ?? $transaction?->getTransactionRef(), (int) $orderId);
+                } else {
+                    \Thelia\Log\Tlog::getInstance()->error(sprintf(
+                        '[CawlPayment] SECURITY: amount/currency mismatch on return for order #%d - not confirming, webhook will handle',
+                        $orderId
+                    ));
                 }
+
+                return new RedirectResponse(
+                    // flexy has no legacy "order-placed" template; use its confirmation route.
+                    URL::getInstance()->absoluteUrl('/checkout/confirm')
+                );
             }
 
-            // Payment still pending, or status could not be determined: show the
-            // confirmation page; the webhook will finalize the status.
-            return new RedirectResponse(
-                // flexy has no legacy "order-placed" template; use its confirmation route.
-                URL::getInstance()->absoluteUrl('/checkout/confirm')
-            );
+            // Not paid: a definitive failure (rejected/cancelled) or an
+            // abandoned checkout (no payment created) sends the customer to
+            // the order failure page. Anything else is still in progress and
+            // will be finalized by the webhook.
+            $paymentStatus = $statusResponse['paymentStatus'] ?? null;
+            if ($paymentStatus === null || $this->apiService->isFailureStatus($paymentStatus)) {
+                return new RedirectResponse(
+                    $this->getFailureUrl($orderId, 'Payment failed')
+                );
+            }
+        }
 
+        // Payment still pending, or status could not be determined: show the
+        // confirmation page; the webhook will finalize the status.
+        return new RedirectResponse(
+            // flexy has no legacy "order-placed" template; use its confirmation route.
+            URL::getInstance()->absoluteUrl('/checkout/confirm')
+        );
+    }
+
+    /**
+     * Payment status for a hosted checkout, or null when it could not be obtained.
+     *
+     * CawlApiService already reports API errors as ['success' => false], so this
+     * only guards against an exception escaping the SDK. A null result is treated
+     * by the caller as "state unknown": the customer sees the confirmation page and
+     * the webhook finalizes the order.
+     */
+    private function fetchHostedCheckoutStatus(string $hostedCheckoutId, int $orderId): ?array
+    {
+        try {
+            return $this->apiService->getHostedCheckoutStatus($hostedCheckoutId);
         } catch (\Exception $e) {
-            \Thelia\Log\Tlog::getInstance()->error('[CawlPayment] Success callback error: ' . $e->getMessage());
+            \Thelia\Log\Tlog::getInstance()->error(sprintf(
+                '[CawlPayment] Could not read hosted checkout %s status for order #%d - webhook will finalize: %s: %s at %s:%d',
+                $hostedCheckoutId,
+                $orderId,
+                $e::class,
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine()
+            ));
 
-            // Still redirect to order placed, webhook will handle final status
-            return new RedirectResponse(
-                // flexy has no legacy "order-placed" template; use its confirmation route.
-                URL::getInstance()->absoluteUrl('/checkout/confirm')
-            );
+            return null;
+        }
+    }
+
+    /**
+     * Confirm a verified-paid order, logging instead of failing when the status
+     * update cannot be applied.
+     *
+     * The money has been captured at this point, so a failure here must not break
+     * the customer's return: it is logged as critical and the webhook retries the
+     * status update.
+     */
+    private function confirmPaymentOrLog($order, ?string $transactionRef, int $orderId): void
+    {
+        try {
+            $this->confirmPayment($order, $transactionRef);
+        } catch (\Exception $e) {
+            \Thelia\Log\Tlog::getInstance()->critical(sprintf(
+                '[CawlPayment] Paid order #%d could not be marked as paid on return - webhook will retry: %s: %s at %s:%d',
+                $orderId,
+                $e::class,
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine()
+            ));
         }
     }
 
@@ -317,13 +361,22 @@ class PaymentController extends BaseFrontController
      * Absolute URL of the order failure page, built from the flexy checkout route
      * rather than a hardcoded path so the order_id / message parameters always
      * match what the template expects.
+     *
+     * The main router is targeted explicitly: BaseFrontController defaults to
+     * 'router.front', which is built from the legacy Front module routing file and
+     * knows nothing about the flexy bundle routes — generating 'checkout_failed'
+     * there throws, and inside successAction() that exception would be swallowed by
+     * the catch block and silently send a failed payment to the confirmation page.
+     * Thelia\Module\AbstractPaymentModule::getPaymentFailurePageUrl() resolves the
+     * same route the same way.
      */
     private function getFailureUrl(int|string $orderId, string $message): string
     {
-        return $this->retrieveUrlFromRouteId(
+        return $this->getRouteFromRouter(
+            'router',
             'checkout_failed',
-            [],
-            ['order_id' => $orderId, 'message' => $message]
+            ['order_id' => $orderId, 'message' => $message],
+            UrlGeneratorInterface::ABSOLUTE_URL
         );
     }
 
