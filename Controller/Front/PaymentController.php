@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Controller\Front\BaseFrontController;
 use Thelia\Core\Event\Order\OrderEvent;
 use Thelia\Core\Event\TheliaEvents;
@@ -317,13 +318,22 @@ class PaymentController extends BaseFrontController
      * Absolute URL of the order failure page, built from the flexy checkout route
      * rather than a hardcoded path so the order_id / message parameters always
      * match what the template expects.
+     *
+     * The main router is targeted explicitly: BaseFrontController defaults to
+     * 'router.front', which is built from the legacy Front module routing file and
+     * knows nothing about the flexy bundle routes — generating 'checkout_failed'
+     * there throws, and inside successAction() that exception would be swallowed by
+     * the catch block and silently send a failed payment to the confirmation page.
+     * Thelia\Module\AbstractPaymentModule::getPaymentFailurePageUrl() resolves the
+     * same route the same way.
      */
     private function getFailureUrl(int|string $orderId, string $message): string
     {
-        return $this->retrieveUrlFromRouteId(
+        return $this->getRouteFromRouter(
+            'router',
             'checkout_failed',
-            [],
-            ['order_id' => $orderId, 'message' => $message]
+            ['order_id' => $orderId, 'message' => $message],
+            UrlGeneratorInterface::ABSOLUTE_URL
         );
     }
 
